@@ -94,7 +94,7 @@ What it does **not** do:
 
 ### Step 1: Get the files
 
-**For the demo:** use the 5 files in the `sample-data/` folder.
+**For the demo:** use the 6 files in the `sample-data/` folder.
 
 **For real use:** export these from Airtable as CSV:
 
@@ -105,6 +105,7 @@ What it does **not** do:
 | Who owes a report | The checklist of partners expected to report | Recommended (finds missing reports) |
 | Partner list | Partner type and usual size | Recommended (size checks) |
 | Service-area ZIP codes | MCFB's 21 ZIP codes | Optional |
+| Link2Feed visits (no names) | One row per visit, with a random code per person | Optional (People by ZIP tab) |
 
 ### Step 2: Open the tool
 
@@ -120,13 +121,20 @@ Double-click **`report-checker.html`**. It opens in your browser.
 ### Step 5: Review the problems
 
 - Look at the **summary tiles** at the top.
-- In the **⚠️ Problems** tab, start with the 🔴 ones.
-- **Click a report** to see all its numbers. The wrong ones are highlighted in red, often with a hint like *"other parts say 1,894, so that's probably the right number."*
+- The **⚠️ Problems** tab shows one short line per report: **IDs · Urgency · Issue**. Start with the red ones.
+- **Click a line to expand it.** You'll see:
+  - **Details:** what's wrong, in plain words, plus anything else noticed on that report
+  - **Related fields:** total people, total families, and the age, ethnicity and ZIP checks, each marked ✅ or ❗ with the **expected** number when the tool can work it out
+  - **See all numbers:** every field on the report
 - Contact the partner if needed, and **fix the number in Airtable yourself**.
 - Pick a decision, add a note, and click **Save**:
   - *Mistake: contacting partner*
   - *Fixed in Airtable*
   - *Not a mistake*
+
+### Step 5b: The simple list
+
+The **📄 Simple list** tab shows **one line per problem** (Report · Partner · Issue · Detail · Status), including missing reports. Use it for a quick overview or to share with your manager. **⬇ Download simple list** saves it as a spreadsheet.
 
 ### Step 6: Chase missing reports
 
@@ -139,6 +147,15 @@ Double-click **`report-checker.html`**. It opens in your browser.
 
 - **⬇ Download problem list** saves every flag with your decisions and notes, and opens in Excel.
 - **⬇ Download missing list** saves who's missing and whether a reminder was sent.
+
+### Step 7b: People by ZIP (each person counted once)
+
+If you added the Link2Feed visits file, the **📍 People by ZIP** tab shows, for the chosen month:
+- **visits** vs. **different people**, since one person can visit many times
+- for each ZIP: visits, different people, people in their households, and anonymous visits
+- ZIPs outside the service area, and visits with no ZIP
+
+Each person is a **random code**. No names are used. **⬇ Download ZIP counts** saves it for Houston's ZIP file.
 
 ### Step 8: Come back later
 
@@ -168,7 +185,7 @@ Your decisions, notes and settings are **saved in this browser**. Close it, come
 ┌──────────────────────────────────────────────────────────┐
 │  90 reports │ 🔴 10 likely │ 🟡 5 check │ 📋 3 missing │ 0/15│
 │                                                          │
-│  [⚠️ Problems]  [📋 Missing reports]  [✅ Clean reports]   │
+│ [⚠️ Problems] [📄 Simple] [📋 Missing] [📍 ZIP] [✅ Clean] │
 │  [All levels ▾] [Not reviewed yet ▾] [🔎 search]  [⬇]     │
 │                                                          │
 │  🔴 R30113 · P-014 · Church pantry          Not reviewed │
@@ -211,6 +228,8 @@ Your decisions, notes and settings are **saved in this browser**. Close it, come
 
 ## 6. Every check, explained
 
+**Main issue vs. knock-on effects:** when one typo explains everything else (for example, extra zeros in total people make ages, ethnicity and ZIP codes all "not add up"), the card shows **one issue**, and the knock-on checks appear under *Related fields*. That stops one mistake from looking like four.
+
 **Levels:**
 - 🔴 **Likely mistake:** almost certainly wrong. Fix it before totals go out.
 - 🟡 **Worth a check:** could be right, but a person should look.
@@ -221,7 +240,8 @@ Your decisions, notes and settings are **saved in this browser**. Close it, come
 | 1 | Numbers left blank | 🟡 | Was it zero, or forgotten? | Veterans: blank |
 | 2 | More families than people | 🔴 | Every family has at least one person | 1,488 families, 536 people |
 | 2b | Families and people swapped | 🔴 | If the other parts add up to the families number, the two boxes were swapped | Parts add to 1,488 = families |
-| 3 | Too many people per family (> 8) | 🔴 | Usually extra zeros typed | 189,400 people / 540 families |
+| 3 | Extra zeros in total people | 🔴 | Total people is exactly 10×, 100× ... what the rest of the form adds up to | 189,400 vs 1,894 |
+| 3a | Too many people per family (> 8) | 🔴 | When it isn't a clean extra-zeros typo | |
 | 3b | People equals families, but children are listed | 🟡 | Families may have been typed into the people box | 585 = 585, with 179 kids |
 | 4 | Age groups ≠ total people | 🔴/🟡 | 0–17 + 18–64 + 65+ must equal total people | 1,706 vs 1,219 |
 | 5 | Ethnicity groups ≠ total people | 🔴/🟡 | The five groups must equal total people | |
@@ -231,7 +251,7 @@ Your decisions, notes and settings are **saved in this browser**. Close it, come
 | 8 | More veterans than people or adults | 🔴 | Impossible | |
 | 9a | % food from MCFB outside 0–100 | 🔴 | Impossible | 150% |
 | 9b | Meals served on a non-meal site, or blank for a meal site | 🟡 | Wrong field filled in | |
-| 10 | Sent more than once | 🔴 | Counting both doubles the partner's people | R30150 = R30151 |
+| 10 | Duplicate submission | 🔴 | Counting both doubles the partner's people. The **first** report sent is kept (marked ⚪ "has a duplicate") and the later one is flagged 🔴 | R30151 repeats R30150 |
 | 11 | Much bigger or smaller than usual (≥ 2× or ≤ 40%) | 🟡 | Compared with the partner's usual families per week | 2.6× usual |
 | 12a | Not on the expected list | 🟡 | New partner, or wrong partner ID | |
 | 12b | Different report type than expected | 🟡 | School vs. pantry mix-up | |
@@ -253,9 +273,9 @@ Using the 5 files in `sample-data/` (November 2026):
 | Result | Count |
 |---|---|
 | Reports checked | 90 |
-| 🔴 Likely mistakes | 10 reports |
+| 🔴 Likely mistakes | 9 reports |
 | 🟡 Worth a check | 5 reports |
-| ⚪ Only sent late | 29 reports |
+| ⚪ For your info only (sent late, or the kept copy of a duplicate) | 30 reports |
 | ✅ Clean | 46 reports |
 | 📋 Missing | 3 partners (P-010, P-061, P-081) |
 
@@ -271,14 +291,43 @@ Using the 5 files in `sample-data/` (November 2026):
 | R30186 | P-091 | Ages add up to 1,258, but the total says 899 |
 | R30145 | P-046 | ZIP codes add up to 516, but the total says 320 |
 | R30181 | P-086 | ZIP codes add up to 4,299, but the total says 2,388 |
-| R30150 / R30151 | P-051 | Same report **sent twice** |
+| R30151 | P-051 | **Duplicate submission**: same numbers as R30150 (keep R30150) |
 | R30155 | P-055 | ZIP **77339** is outside the service area |
 | R30158 | P-058 | Veterans and Asian left **blank** |
 | R30177 | P-079 | People = families (585), but 179 children listed |
 | R30178 | P-080 | People = families (358), but 136 children listed |
 | R30184 | P-089 | Mobile market dated **Thanksgiving Day** |
 
-> The food bank planted **15 mistakes** in this data on purpose. The answer key is in the event repo (`data/answer-keys/`). Check against it once the build is final.
+### Checked against the food bank's answer key
+
+The food bank planted **15 issues** in this data and listed them in an answer key (in the event repo, `data/answer-keys/`).
+
+**Result: 15 of 15 caught.** ✅
+
+| Answer key says | Our tool says |
+|---|---|
+| Extra zeros (R30113, R30160) | Extra zeros in total people |
+| Households and individuals swapped (R30129, R30162) | Families and people swapped |
+| ZIP total doesn't match individuals (R30145, R30181) | ZIP total doesn't match people |
+| Age bands don't add up (R30148, R30186) | Age groups don't add up |
+| Duplicate submission (R30151) | Duplicate submission |
+| ZIP outside MCFB's service area (R30155) | ZIP outside service area |
+| Blank instead of 0 (R30158) | Blank instead of 0? |
+| Date matches no distribution (R30184) | Market date is a holiday (Thanksgiving) |
+| No report by the 8th (P-010, P-061, P-081) | No report received |
+
+**Found on top of the answer key:** R30177 and R30178, where people exactly equals families even though children are listed. That's worth a staff check. We also list 29 late reports for information, and a People by ZIP count from the visits file.
+
+### People by ZIP (November 2026, sample visits file)
+
+| | |
+|---|---|
+| Visits | 3,963 |
+| Different people (counted once) | **1,814** |
+| Visits per person | 2.1 |
+| Anonymous visits | 193 |
+
+Counting visits would more than double the number of people served.
 
 ---
 
@@ -412,10 +461,10 @@ Edit `FILE_TYPES` near the top of the engine. Each file type lists the columns i
 Use the files in `sample-data/`.
 
 - [ ] Open `report-checker.html`. The load screen appears.
-- [ ] Add all 5 files. All 5 boxes turn green ✅.
-- [ ] Click **Check reports**. The tiles show **90 / 10 / 5 / 3 / 0 of 15**.
-- [ ] Click **R30113**. People (189,400) shows red rows, and the hint says **1,894**.
-- [ ] Choose "Mistake: contacting partner", add a note, and click Save. The status changes and the tile shows **1/15**.
+- [ ] Add all 6 files. All 6 boxes turn green ✅.
+- [ ] Click **Check reports**. The tiles show **90 / 9 / 5 / 3 / 0 of 14**.
+- [ ] Click the **R30113** line. It expands: total people 189,400 ❗, Expected ~1,894, and the age, ethnicity and ZIP checks show "Does not match".
+- [ ] Choose "Mistake: contacting partner", add a note, and click Save. The status changes and the tile shows **1/14**.
 - [ ] Set the filter to "Reviewed". R30113 appears.
 - [ ] Refresh, reload the files, and check again. The decision is still there.
 - [ ] Missing tab shows **P-010, P-061, P-081**.
@@ -423,7 +472,9 @@ Use the files in `sample-data/`.
 - [ ] Tick **Sent**, then refresh and reload. It's still ticked.
 - [ ] **Download problem list** and open it in Excel. The decision and note are there.
 - [ ] Settings: change max people per family to **4** and save. More reports are flagged. Then reset to defaults.
-- [ ] Search "P-051". Both duplicate reports show.
+- [ ] Set the level filter to "All levels" and search "P-051". R30151 shows 🔴 Duplicate and R30150 shows ⚪ Has a duplicate.
+- [ ] **Simple list** tab: 17 lines (14 reports + 3 missing).
+- [ ] **People by ZIP** tab: November shows 3,963 visits and 1,814 different people.
 - [ ] Load **only** the reports file. It still works, with fewer checks and a "missing" tile that asks for the file.
 
 ---
@@ -434,8 +485,8 @@ Use the files in `sample-data/`.
 |---|---|---|
 | 0:00 | "Every month, MCFB's Programs Manager checks about 90 partner reports by eye before the numbers go to Houston Food Bank. Typos slip through." | Title screen |
 | 0:15 | "They export from Airtable, as they do today, and drop the files in. Nothing is uploaded, and it works offline." | Drag the 5 files, ✅ |
-| 0:25 | "In a second: 10 likely mistakes, 5 worth a check, 3 partners missing." | Tiles |
-| 0:35 | "Like this one: 189,400 people for 540 families. Everything else on the form says 1,894, so it's two extra zeros." | Click R30113 |
+| 0:25 | "In a second: 9 likely mistakes, 5 worth a check, 3 partners missing. It caught all 15 issues the food bank planted." | Tiles |
+| 0:35 | "Like this one: 189,400 people. Everything else on the form says 1,894, so it's two extra zeros." | Expand R30113 |
 | 0:50 | "The tool never changes Airtable. The staff member decides, fixes it, and records why." | Mark as mistake + note |
 | 1:00 | "Missing partners get a ready reminder that staff send themselves." | Missing tab, Copy |
 | 1:10 | "They download the results for the record. Owner: the Programs Manager. Usable Monday." | Download → Excel |
@@ -446,5 +497,4 @@ Use the files in `sample-data/`.
 ## 15. What to build next
 
 1. **Compare with last month:** load the previous export and flag big jumps for each partner.
-2. **Count people once per ZIP:** use the de-identified visit file (`p4a_visits_deidentified.csv`, where each person is a random code) to count *different* people per ZIP code for Houston's report.
 3. **Totals sheet:** a one-click summary of the cleaned totals for leadership (the 8th) and Houston (the 10th).

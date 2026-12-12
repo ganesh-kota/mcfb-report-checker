@@ -29,10 +29,13 @@ It reads the monthly report exports and runs common-sense checks on every report
    - `p4a_expected_reports_nov.csv`: who owes a report
    - `shared_partners.csv`: partner list (type, usual size)
    - `shared_zip_codes.csv`: service-area ZIP codes
+   - `p4a_visits_deidentified.csv`: Link2Feed visits with a random code per person and no names (for the People by ZIP tab)
 3. Click **Check reports**.
-4. Work through the **Problems** tab: click a report, look at the numbers, pick a decision, add a note, and save.
+4. Work through the **Problems** tab. Each report is one line (IDs · Urgency · Issue). Click to expand it and see the details, the related fields (✅/❗ with the expected number), and a decision box.
+   The **Simple list** tab shows one line per problem (Report · Partner · Issue · Detail), including missing reports.
 5. Open the **Missing reports** tab: copy a reminder, send it yourself, and tick "Sent".
-6. Click **Download** to save the problem list (with your decisions) or the missing list as a spreadsheet.
+6. **People by ZIP** tab: different people per ZIP code, each person counted once (from the visits file).
+7. Click **Download** to save the full list, the simple list, the missing list or the ZIP counts as a spreadsheet.
 
 Decisions, notes, settings and the reminder text are saved in this browser on this computer, so staff can close the page and pick up where they left off.
 
@@ -61,6 +64,10 @@ Decisions, notes, settings and the reminder text are saved in this browser on th
 
 Thresholds (people per family, how big counts as unusual, the due date, and how far off a total must be to count as a likely mistake) can be changed under **⚙️ Settings** without touching code.
 
+## Tested against the answer key
+
+The food bank planted 15 issues in the sample data. **The checker catches all 15**, and it also flags 2 more reports worth a look (R30177 and R30178, where people equals families even though children are listed). Details are in [GUIDE.md](GUIDE.md#7-what-it-finds-in-the-sample-data).
+
 ## What's real and what's faked
 
 **Works today:**
@@ -68,6 +75,8 @@ Thresholds (people per family, how big counts as unusual, the due date, and how 
 - Every check above, on the sample exports
 - Review decisions and notes, filters and search
 - Missing-report list with editable reminder drafts
+- People by ZIP with each person counted once, from de-identified visits
+- Expandable issue cards, and a simple one-line-per-problem list
 - CSV downloads that open in Excel
 
 **Faked or stubbed for the demo:**
@@ -91,7 +100,7 @@ It's a single HTML file with plain JavaScript and no libraries. The browser read
 ## What we'd build next
 
 1. **Compare with last month:** load the previous month's export and flag big jumps for each partner.
-2. **Count people once by ZIP:** use the de-identified visit file (`p4a_visits_deidentified.csv`) to count different people per ZIP code for Houston's ZIP report.
+2. **Totals sheet:** a one-click summary of the cleaned totals for leadership (the 8th) and Houston (the 10th).
 
 ## Team
 
