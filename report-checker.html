@@ -172,6 +172,7 @@
         <input id="fSearch" type="text" placeholder="🔎 Report or partner ID">
         <div class="spacer"></div>
         <button id="btnExpandAll" class="small">Expand all</button>
+        <button class="btnSummary" title="One email with every problem and missing report">📧 Email summary</button>
         <button id="btnDownload">⬇ Download full list</button>
       </div>
       <div id="problemList"></div>
@@ -181,6 +182,8 @@
       <div class="filters">
         <span class="muted">One line per problem: what's wrong and the specifics. Missing reports are included.</span>
         <div class="spacer"></div>
+        <button class="btnSummary" title="One email with every problem and missing report">📧 Email summary</button>
+        <button id="btnCopySummary">📋 Copy summary</button>
         <button id="btnDownloadSimple">⬇ Download simple list</button>
       </div>
       <div class="card" id="simpleList" style="padding:6px 10px"></div>
@@ -219,6 +222,7 @@
     <label>Flag if families are this many times the partner's usual size <input type="number" id="sBig" step="0.1" min="1"></label>
     <label>Flag if families are this share of the usual size or lower <input type="number" id="sSmall" step="0.05" min="0" max="1"></label>
     <label>Totals that are off by more than this % count as likely mistakes <input type="number" id="sPct" step="0.5" min="0"></label>
+    <label>Send the summary email to (e.g. the Programs Manager; separate several with ;) <input type="text" id="sTo" placeholder="name@mcfb.org" style="width:240px"></label>
     <div class="row" style="margin-top:16px; justify-content:flex-end">
       <button id="sReset">Reset to defaults</button>
       <button id="sSave" class="primary">Save and re-check</button>
@@ -238,7 +242,7 @@
    (for example, ages not adding up BECAUSE people was typed with extra
    zeros). They are shown under "Related fields", not as separate issues. */
 
-const DEFAULT_SETTINGS = { due: "", maxPP: 8, big: 2, small: 0.4, pct: 2 };
+const DEFAULT_SETTINGS = { due: "", maxPP: 8, big: 2, small: 0.4, pct: 2, summaryTo: "" };
 
 /** Simple CSV reader that handles quoted fields with commas and quotes. */
 function parseCSV(text) {
@@ -608,9 +612,15 @@ const DECISIONS = {
   ok: ["blue", "Not a mistake"],
 };
 const emailOf = id => (files.contacts || []).find(c => c.partner_id === id)?.email || "";
-function openEmail(to, subject, body) {
-  window.location.href = mailtoLink(to, subject, body);
-  toast(to ? "Email draft opened. Check it, then press Send." : "Email draft opened. Add the partner's email, check it, then press Send.");
+async function openEmail(to, subject, body, who = "the partner's") {
+  let link = mailtoLink(to, subject, body), pasted = false;
+  if (link.length > 1800) { // some email apps cut off long draft links: put the text on the clipboard instead
+    try { await navigator.clipboard.writeText(body); pasted = true; } catch {}
+    link = mailtoLink(to, subject, pasted ? "(Press Ctrl+V here to paste the full message.)\n" : body);
+  }
+  window.location.href = link;
+  toast((pasted ? "The message is long, so it's copied: press Ctrl+V in the draft. " : "Email draft opened. ")
+    + (to ? "Check it, then press Send." : `Add ${who} email, check it, then press Send.`));
 }
 const DEFAULT_REMINDER = "Hi {partner} team, this is the Montgomery County Food Bank. We haven't received your {month} monthly report yet. Could you send it this week? If you need help with the form, just reply and we'll walk you through it. Thank you for all you do!";
 
@@ -785,7 +795,7 @@ function cardHTML(x) {
         <input type="text" data-note="${esc(id)}" placeholder="Note, e.g. 'Called partner, real number is 1,894'" value="${esc(rec.note || "")}" style="flex:1">
         <button class="primary" data-save="${esc(id)}">Save</button>
       </div>
-      <div class="row" style="margin-top:8px"><button class="small" data-askmail="${esc(id)}">✉️ Email partner to confirm</button>
+      <div class="row" style="margin-top:8px"><button class="small" data-askmail="${esc(id)}">✉️ Email partner to confirm${result.results.filter(y => y.report.partner_id === r.partner_id && y.level >= 2).length > 1 ? " (all their reports)" : ""}</button>
         <span class="muted" style="font-size:13px">Opens a draft in your email app. Nothing is sent until you press Send.${emailOf(r.partner_id) ? "" : " No email on file for this partner."}</span></div>` : ""}
     </div>` : ""}
   </div>`;
@@ -808,11 +818,12 @@ function renderProblems() {
   box.querySelectorAll("[data-toggle]").forEach(el => el.onclick = () => { const id = el.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); renderProblems(); });
   box.querySelectorAll("[data-all]").forEach(el => el.onclick = () => openDetail(el.dataset.all));
   box.querySelectorAll("[data-askmail]").forEach(el => el.onclick = () => {
-    const x = result.results.find(y => y.report.report_id === el.dataset.askmail), r = x.report;
-    const name = x.partner?.label || r.partner_id, mon = monthName(result.month);
-    const lines = x.flags.filter(f => f.level >= 2).map(f => `- ${f.issue}: ${f.reason}`).join("\n");
-    openEmail(emailOf(r.partner_id), `Quick check on your ${mon} report (${r.report_id})`,
-      `Hi ${name} team,\n\nThank you for sending your ${mon} monthly report (${r.report_id}). While checking it, we noticed:\n\n${lines}\n\nCould you reply with the correct numbers, or let us know if they're right as sent?\n\nThank you for all you do,\nMontgomery County Food Bank, Programs team`);
+    const x = result.results.find(y => y.report.report_id === el.dataset.askmail), pid = x.report.partner_id;
+    const theirs = result.results.filter(y => y.report.partner_id === pid && y.level >= 2);
+    const name = x.partner?.label || pid, mon = monthName(result.month), ids = theirs.map(y => y.report.report_id).join(", ");
+    const lines = theirs.map(y => `${theirs.length > 1 ? `Report ${y.report.report_id}:\n` : ""}${y.flags.filter(f => f.level >= 2).map(f => `- ${f.issue}: ${f.reason}`).join("\n")}`).join("\n\n");
+    openEmail(emailOf(pid), `Quick check on your ${mon} report${theirs.length > 1 ? "s" : ""} (${ids})`,
+      `Hi ${name} team,\n\nThank you for sending your ${mon} monthly report${theirs.length > 1 ? "s" : ""} (${ids}). While checking ${theirs.length > 1 ? "them" : "it"}, we noticed:\n\n${lines}\n\nCould you reply with the correct numbers, or let us know if they're right as sent?\n\nThank you for all you do,\nMontgomery County Food Bank, Programs team`);
   });
   box.querySelectorAll("[data-save]").forEach(el => el.onclick = () => {
     const id = el.dataset.save;
@@ -998,14 +1009,49 @@ $("#btnDownloadMissing").onclick = () => {
   download(`missing-reports-${result.month}.csv`, rows);
 };
 
+/* ---------- Summary email: everything in one message, for the Programs Manager or team ---------- */
+function buildSummary() {
+  const R = result.results, mon = monthName(result.month);
+  const red = R.filter(x => x.level === 3), amber = R.filter(x => x.level === 2);
+  const reviewed = [...red, ...amber].filter(x => statusOf(x) !== "open").length;
+  const line = x => `- ${x.report.report_id} (${x.report.partner_id}): ${x.main.issue}${/[?.!]$/.test(x.main.issue) ? "" : "."} ${x.main.detail}${statusOf(x) !== "open" ? ` [${DECISIONS[statusOf(x)][1]}${review[x.report.report_id]?.note ? ": " + review[x.report.report_id].note : ""}]` : ""}`;
+  const parts = [
+    `Hi,`, ``,
+    `Here is the check of the ${mon} partner reports, run ${new Date().toLocaleDateString("en-US")}.`, ``,
+    `Reports received: ${R.length}`,
+    `Likely mistakes: ${red.length}`,
+    `Worth a check: ${amber.length}`,
+    files.expected ? `Missing reports: ${result.missing.length}` : null,
+    `Reviewed so far: ${reviewed} of ${red.length + amber.length}`, ``,
+  ];
+  if (red.length) parts.push(`LIKELY MISTAKES (${red.length})`, ...red.map(line), ``);
+  if (amber.length) parts.push(`WORTH A CHECK (${amber.length})`, ...amber.map(line), ``);
+  if (result.missing.length) parts.push(`MISSING REPORTS (${result.missing.length})`,
+    ...result.missing.map(m => `- ${m.partner_id} (${m.partner?.type || m.report_kind}): ${m.owed} expected, ${m.got} received.${sent[m.partner_id] ? " Reminder sent." : " No reminder sent yet."}`), ``);
+  parts.push(`The full list with reasons can be downloaded from the Report Checker ("Download full list").`, ``, `Programs team`);
+  return {
+    subject: `${mon} partner reports: ${red.length} likely mistake${red.length === 1 ? "" : "s"}, ${amber.length} to check${files.expected ? `, ${result.missing.length} missing` : ""}`,
+    body: parts.filter(v => v !== null).join("\n"),
+  };
+}
+document.querySelectorAll(".btnSummary").forEach(b => b.onclick = () => {
+  const { subject, body } = buildSummary();
+  openEmail(settings.summaryTo || "", subject, body, "the Programs Manager's (or set it once in ⚙️ Settings)");
+});
+$("#btnCopySummary").onclick = async () => {
+  const { subject, body } = buildSummary();
+  try { await navigator.clipboard.writeText(`${subject}\n\n${body}`); toast("Summary copied. Paste it into an email or Teams."); }
+  catch { prompt("Copy this summary:", body); }
+};
+
 /* ---------- Settings ---------- */
-const SFIELDS = { due: "#sDue", maxPP: "#sMaxPP", big: "#sBig", small: "#sSmall", pct: "#sPct" };
-function fillSettings(s) { for (const [k, sel] of Object.entries(SFIELDS)) $(sel).value = s[k]; }
+const SFIELDS = { due: "#sDue", maxPP: "#sMaxPP", big: "#sBig", small: "#sSmall", pct: "#sPct", summaryTo: "#sTo" };
+function fillSettings(s) { for (const [k, sel] of Object.entries(SFIELDS)) $(sel).value = s[k] ?? ""; }
 $("#btnSettings").onclick = () => { fillSettings(settings); $("#settingsModal").classList.remove("hidden"); };
 $("#settingsModal").onclick = e => { if (e.target.id === "settingsModal") $("#settingsModal").classList.add("hidden"); };
 $("#sReset").onclick = () => fillSettings(DEFAULT_SETTINGS);
 $("#sSave").onclick = () => {
-  for (const [k, sel] of Object.entries(SFIELDS)) settings[k] = k === "due" ? $(sel).value : Number($(sel).value);
+  for (const [k, sel] of Object.entries(SFIELDS)) settings[k] = (k === "due" || k === "summaryTo") ? $(sel).value.trim() : Number($(sel).value);
   save("rc_settings", settings);
   $("#settingsModal").classList.add("hidden");
   if (files.reports && result) { result = analyze(files, settings); renderAll(); }

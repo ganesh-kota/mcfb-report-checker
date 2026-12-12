@@ -36,9 +36,10 @@ It reads the monthly report exports and runs common-sense checks on every report
 3. Click **Check reports**.
 4. Work through the **Problems** tab. Each report is one line (IDs · Urgency · Issue). Click to expand it and see the details, the related fields (✅/❗ with the expected number), and a decision box.
    The **Simple list** tab shows one line per problem (Report · Partner · Issue · Detail), including missing reports.
-5. Open the **Missing reports** tab: click **✉️ Email draft** (or 📋 Copy for a text), check it, send it yourself, and tick "Sent". On a problem card, **✉️ Email partner to confirm** drafts a note listing what looks wrong.
-6. **People by ZIP** tab: different people per ZIP code, each person counted once (from the visits file).
-7. Click **Download** to save the full list, the simple list, the missing list or the ZIP counts as a spreadsheet.
+5. **📧 Email summary** (Problems or Simple list tab) drafts **one email with everything**: counts, every likely mistake, every item worth a check, the missing partners, and what's been reviewed. Set who receives it once in ⚙️ Settings, for example the Programs Manager. **📋 Copy summary** is for Teams or chat.
+6. Open the **Missing reports** tab: click **✉️ Email draft** (or 📋 Copy for a text), check it, send it yourself, and tick "Sent". On a problem card, **✉️ Email partner to confirm** drafts a note listing what looks wrong.
+7. **People by ZIP** tab: different people per ZIP code, each person counted once (from the visits file).
+8. Click **Download** to save the full list, the simple list, the missing list or the ZIP counts as a spreadsheet.
 
 Decisions, notes, settings and the reminder text are saved in this browser on this computer, so staff can close the page and pick up where they left off.
 

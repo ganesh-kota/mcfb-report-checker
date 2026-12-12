@@ -136,6 +136,17 @@ Double-click **`report-checker.html`**. It opens in your browser.
   - *Fixed in Airtable*
   - *Not a mistake*
 
+### Step 5a: Send one summary email
+
+**📧 Email summary** (on the Problems and Simple list tabs) opens **one** email draft with everything in it:
+- the counts (received, likely mistakes, worth a check, missing, reviewed so far)
+- every likely mistake and every item worth a check, one line each, with your decision and note if you've made one
+- every missing partner, and whether a reminder was sent
+
+Set who receives it once in **⚙️ Settings → Send the summary email to** (for example the Programs Manager). If the message is too long for a draft link, the tool copies it, and you press **Ctrl+V** in the draft. **📋 Copy summary** puts the same text on the clipboard for Teams or chat.
+
+**Emails to partners** are one per partner. If a partner has problems on more than one report, the email lists all of them.
+
 ### Step 5b: The simple list
 
 The **📄 Simple list** tab shows **one line per problem** (Report · Partner · Issue · Detail · Status), including missing reports. Use it for a quick overview or to share with your manager. **⬇ Download simple list** saves it as a spreadsheet.
