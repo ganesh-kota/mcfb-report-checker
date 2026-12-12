@@ -4,6 +4,8 @@
 **Problem:** Sensitive records, Track A (monthly partner reports)
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 
+📖 **Full guide:** [GUIDE.md](GUIDE.md) (how to use it, every check, how the code works, and the demo script)
+
 ## In one line
 
 The Programs Manager drops in the month's Airtable exports and, in seconds, gets a list of partner reports that look wrong (with the reason for each) and the partners who haven't reported yet.
