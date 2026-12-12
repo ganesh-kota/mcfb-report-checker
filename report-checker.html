@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monthly Report Checker · Montgomery County Food Bank</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1f2933; --muted: #616e7c; --line: #e4e7eb;
+    --red: #c62828; --red-bg: #fdecea; --amber: #a15c00; --amber-bg: #fff4e0;
+    --grey: #52606d; --grey-bg: #eef1f4; --green: #1b7a3d; --green-bg: #e6f4ea;
+    --blue: #1f5fa8; --blue-bg: #e8f0fb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: #234e3a; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; font-weight: 600; }
+  header .sub { opacity: .8; font-size: 13px; }
+  header .spacer { flex: 1; }
+  main { max-width: 1150px; margin: 0 auto; padding: 20px 24px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 17px; margin: 0 0 10px; }
+  button, .btn { font: inherit; border: 1px solid #c3c9d0; background: #fff; border-radius: 7px; padding: 7px 13px; cursor: pointer; color: var(--ink); }
+  button:hover { background: #f1f3f5; }
+  button.primary { background: #234e3a; border-color: #234e3a; color: #fff; }
+  button.primary:hover { background: #1a3b2c; }
+  button.small { padding: 3px 9px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .drop { border: 2px dashed #b8c0c8; border-radius: 10px; padding: 26px; text-align: center; background: #fafbfc; cursor: pointer; }
+  .drop.over { border-color: #234e3a; background: #eef6f1; }
+  .files { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-top: 14px; }
+  .file { padding: 8px 12px; border-radius: 7px; background: var(--grey-bg); font-size: 14px; }
+  .file.ok { background: var(--green-bg); }
+  .file small { display: block; color: var(--muted); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .muted { color: var(--muted); }
+  .privacy { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .tile .n { font-size: 28px; font-weight: 700; }
+  .tile .l { color: var(--muted); font-size: 13px; }
+  .tile.red .n { color: var(--red); } .tile.amber .n { color: var(--amber); } .tile.blue .n { color: var(--blue); } .tile.green .n { color: var(--green); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 9px 14px; font-weight: 500; color: var(--muted); }
+  .tab.active { color: var(--ink); border-bottom-color: #234e3a; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  select, input[type=text], input[type=number], input[type=date], textarea { font: inherit; padding: 6px 9px; border: 1px solid #c3c9d0; border-radius: 7px; background: #fff; }
+  textarea { width: 100%; min-height: 170px; }
+  .item { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin-bottom: 9px; background: #fff; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  .item:hover { border-color: #9aa5b1; }
+  .item .head { font-weight: 600; }
+  .item ul { margin: 6px 0 0; padding-left: 18px; }
+  .item li { margin: 2px 0; }
+  .pill { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; margin-right: 6px; }
+  .pill.red { background: var(--red-bg); color: var(--red); }
+  .pill.amber { background: var(--amber-bg); color: var(--amber); }
+  .pill.grey { background: var(--grey-bg); color: var(--grey); }
+  .pill.green { background: var(--green-bg); color: var(--green); }
+  .pill.blue { background: var(--blue-bg); color: var(--blue); }
+  .status { font-size: 13px; text-align: right; white-space: nowrap; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.bad td { background: var(--red-bg); }
+  .modal-back { position: fixed; inset: 0; background: rgba(15, 23, 32, .45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow: auto; z-index: 10; }
+  .modal { background: #fff; border-radius: 12px; max-width: 760px; width: 100%; padding: 22px 24px; }
+  .modal h3 { margin: 0 0 4px; font-size: 18px; }
+  .hint { background: var(--blue-bg); color: #163f6e; border-radius: 8px; padding: 9px 12px; margin: 12px 0; font-size: 14px; }
+  .decision label { display: block; padding: 5px 0; cursor: pointer; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+  .settings label { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .settings input { width: 120px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2933; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 14px; z-index: 20; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🍎 Monthly Report Checker</h1>
+    <div class="sub">Montgomery County Food Bank · Programs team</div>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnSettings" class="small">⚙️ Settings</button>
+  <button id="btnRestart" class="small hidden">↺ Load new files</button>
+</header>
+
+<main>
+  <!-- STEP 1: LOAD FILES -->
+  <section id="loadView">
+    <div class="card">
+      <h2>1. Add this month's exports</h2>
+      <p class="muted" style="margin-top:0">Drop the CSV files exported from Airtable (you can drop them all at once). The checker works out which file is which from its columns.</p>
+      <div id="drop" class="drop">
+        <div style="font-size:30px">📂</div>
+        <div><b>Drag files here</b> or click to choose</div>
+        <input id="fileInput" type="file" accept=".csv,text/csv" multiple class="hidden">
+      </div>
+      <div class="files" id="fileList"></div>
+      <div class="privacy">🔒 Your files are read on this computer only. Nothing is uploaded or sent anywhere, and nothing is changed in Airtable or Link2Feed.</div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <button id="btnCheck" class="primary" disabled>▶ Check reports</button>
+        <span id="checkHint" class="muted">Add at least the monthly reports file to start.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 2: RESULTS -->
+  <section id="resultsView" class="hidden">
+    <div class="tiles" id="tiles"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="problems">⚠️ Problems</button>
+      <button class="tab" data-tab="missing">📋 Missing reports</button>
+      <button class="tab" data-tab="clean">✅ Clean reports</button>
+    </div>
+
+    <div id="tab-problems">
+      <div class="filters">
+        <select id="fSev">
+          <option value="all">All levels</option>
+          <option value="3">🔴 Likely mistakes</option>
+          <option value="2">🟡 Worth a check</option>
+          <option value="1">⚪ For your info</option>
+        </select>
+        <select id="fStatus">
+          <option value="all">Any status</option>
+          <option value="open" selected>Not reviewed yet</option>
+          <option value="done">Reviewed</option>
+        </select>
+        <input id="fSearch" type="text" placeholder="🔎 Report or partner ID">
+        <div class="spacer" style="flex:1"></div>
+        <button id="btnDownload">⬇ Download problem list</button>
+      </div>
+      <div id="problemList"></div>
+    </div>
+
+    <div id="tab-missing" class="hidden">
+      <div class="grid2">
+        <div>
+          <div id="missingList"></div>
+          <div class="row" style="margin-top:10px"><button id="btnDownloadMissing">⬇ Download missing list</button></div>
+        </div>
+        <div class="card">
+          <h2>Reminder draft</h2>
+          <p class="muted" style="margin-top:0;font-size:13px">Edit it here. <code>{partner}</code> and <code>{month}</code> are filled in for you. Copy it, then send it yourself by text or email.</p>
+          <textarea id="reminderText"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-clean" class="hidden">
+      <p class="muted">These reports passed every check. A quick look is still a good idea.</p>
+      <div id="cleanList"></div>
+    </div>
+  </section>
+</main>
+
+<!-- SETTINGS -->
+<div id="settingsModal" class="modal-back hidden">
+  <div class="modal settings">
+    <h3>⚙️ Settings</h3>
+    <p class="muted" style="margin-top:0">Change how strict the checks are. Saved on this computer.</p>
+    <label>Reports due on (blank = the 3rd of the next month) <input type="date" id="sDue"></label>
+    <label>Most people per family before we flag it <input type="number" id="sMaxPP" step="0.5" min="1"></label>
+    <label>Flag if families are this many times the partner's usual size <input type="number" id="sBig" step="0.1" min="1"></label>
+    <label>Flag if families are this share of the usual size or lower <input type="number" id="sSmall" step="0.05" min="0" max="1"></label>
+    <label>Totals that are off by more than this % count as likely mistakes <input type="number" id="sPct" step="0.5" min="0"></label>
+    <div class="row" style="margin-top:16px; justify-content:flex-end">
+      <button id="sReset">Reset to defaults</button>
+      <button id="sSave" class="primary">Save and re-check</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL -->
+<div id="detailModal" class="modal-back hidden"><div class="modal" id="detailBody"></div></div>
+
+<script id="engine">
+/* ================= CHECK ENGINE (no screen code here) =================
+   Reads the exported files and returns a list of flags per report.
+   Every flag has: level (3 = likely mistake, 2 = worth a check, 1 = info),
+   a short title, and a plain-English reason.                              */
+
+const DEFAULT_SETTINGS = { due: "", maxPP: 8, big: 2, small: 0.4, pct: 2 };
+
+/** Simple CSV reader that handles quoted fields with commas and quotes. */
+function parseCSV(text) {
+  text = text.replace(/^﻿/, "");
+  const rows = []; let row = []; let f = ""; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; }
+      else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(f); f = ""; if (row.length > 1 || row[0] !== "") rows.push(row); row = [];
+    } else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  if (!rows.length) return [];
+  const head = rows[0].map(h => h.trim());
+  return rows.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])));
+}
+
+/** Work out which export a file is from its column names. */
+const FILE_TYPES = {
+  reports:  { label: "Monthly reports",   need: ["report_id", "partner_id", "total_households", "total_individuals"] },
+  zips:     { label: "Reports by ZIP",    need: ["report_id", "zip", "people"] },
+  expected: { label: "Who owes a report", need: ["partner_id", "reports_due"] },
+  partners: { label: "Partner list",      need: ["partner_id", "type", "families_per_week"] },
+  zipcodes: { label: "Service-area ZIPs", need: ["zip", "in_mcfb_service_area"] },
+};
+function detectType(rows) {
+  if (!rows.length) return null;
+  const cols = Object.keys(rows[0]);
+  for (const [k, t] of Object.entries(FILE_TYPES)) if (t.need.every(c => cols.includes(c))) return k;
+  return null;
+}
+
+const num = v => (v === undefined || v === null || String(v).trim() === "") ? null : Number(String(v).replace(/,/g, ""));
+const fmt = n => n === null || n === undefined || Number.isNaN(n) ? "blank" : Number(n).toLocaleString("en-US");
+const sum = arr => arr.reduce((a, b) => a + b, 0);
+const AGE = ["age_0_17", "age_18_64", "age_65_plus"];
+const ETH = ["eth_black", "eth_hispanic", "eth_white", "eth_asian", "eth_other"];
+const REQUIRED = ["total_households", "total_individuals", ...AGE, "veterans", ...ETH];
+const NICE = {
+  total_households: "families", total_individuals: "people", age_0_17: "ages 0–17", age_18_64: "ages 18–64",
+  age_65_plus: "ages 65+", veterans: "veterans", eth_black: "Black", eth_hispanic: "Hispanic", eth_white: "White",
+  eth_asian: "Asian", eth_other: "other ethnicity", pct_food_from_mcfb: "% food from MCFB", meals_served: "meals served",
+};
+
+function monthName(ym) {
+  const [y, m] = (ym || "").split("-").map(Number);
+  if (!y || !m) return ym || "";
+  return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
+}
+function defaultDue(ym) {
+  const [y, m] = (ym || "").split("-").map(Number);
+  if (!y || !m) return "";
+  const d = new Date(Date.UTC(y, m, 3)); // 3rd of the following month
+  return d.toISOString().slice(0, 10);
+}
+function thanksgiving(year) { // 4th Thursday of November
+  const first = new Date(Date.UTC(year, 10, 1)).getUTCDay();
+  const day = 1 + ((4 - first + 7) % 7) + 21;
+  return `${year}-11-${String(day).padStart(2, "0")}`;
+}
+function holidayName(iso) {
+  if (!iso) return null;
+  const y = Number(iso.slice(0, 4)); const md = iso.slice(5);
+  if (iso === thanksgiving(y)) return "Thanksgiving Day";
+  if (md === "12-25") return "Christmas Day";
+  if (md === "01-01") return "New Year's Day";
+  if (md === "07-04") return "Independence Day";
+  return null;
+}
+
+function analyze(files, settingsIn) {
+  const S = { ...DEFAULT_SETTINGS, ...(settingsIn || {}) };
+  const reports = files.reports || [];
+  const partners = Object.fromEntries((files.partners || []).map(p => [p.partner_id, p]));
+  const expected = Object.fromEntries((files.expected || []).map(e => [e.partner_id, e]));
+  const serviceZips = files.zipcodes ? new Set(files.zipcodes.filter(z => !/^no$/i.test(z.in_mcfb_service_area)).map(z => z.zip)) : null;
+  const zipRows = {};
+  for (const z of files.zips || []) (zipRows[z.report_id] ||= []).push(z);
+
+  const month = reports.find(r => r.reporting_month)?.reporting_month || "";
+  const due = S.due || defaultDue(month);
+  const byPartner = {};
+  for (const r of reports) (byPartner[r.partner_id] ||= []).push(r);
+
+  const results = reports.map(r => {
+    const flags = [];
+    const add = (level, title, detail) => flags.push({ level, title, detail });
+    const p = partners[r.partner_id];
+    const e = expected[r.partner_id];
+    const n = {}; for (const k of [...REQUIRED, "pct_food_from_mcfb", "meals_served"]) n[k] = num(r[k]);
+    const hh = n.total_households, ppl = n.total_individuals;
+    const isLink2Feed = /link2feed/i.test(r.source || "");
+    const isMealSite = p && /meal/i.test(p.type || "");
+
+    // What do the other parts of the report say the total should be?
+    const ageSum = AGE.every(k => n[k] !== null) ? sum(AGE.map(k => n[k])) : null;
+    const ethSum = ETH.every(k => n[k] !== null) ? sum(ETH.map(k => n[k])) : null;
+    const zr = zipRows[r.report_id] || [];
+    const zipSum = zr.length ? sum(zr.map(z => num(z.people) || 0)) : null;
+    const parts = [ageSum, ethSum, zipSum].filter(v => v !== null);
+    const agreed = parts.length >= 2 && parts.every(v => v === parts[0]) ? parts[0] : null;
+
+    // 1. Blank numbers
+    const blanks = REQUIRED.filter(k => n[k] === null);
+    if (blanks.length) add(2, "Numbers left blank", `Blank: ${blanks.map(k => NICE[k]).join(", ")}. Was it zero, or forgotten?`);
+
+    // 2. More families than people
+    if (hh !== null && ppl !== null && ppl < hh) {
+      const tip = agreed !== null && agreed === hh
+        ? ` The age, ethnicity and ZIP parts add up to ${fmt(agreed)} people, so families and people look swapped (likely ${fmt(ppl)} families, ${fmt(hh)} people).`
+        : agreed !== null && agreed !== ppl ? ` The age, ethnicity and ZIP parts add up to ${fmt(agreed)} people.` : "";
+      add(3, agreed === hh ? "Families and people swapped?" : "More families than people", `${fmt(hh)} families but only ${fmt(ppl)} people. Every family has at least one person.${tip}`);
+    }
+
+    // 3. People per family out of range
+    if (hh && ppl !== null && ppl >= hh) {
+      const pp = ppl / hh;
+      if (pp > S.maxPP) {
+        const tip = agreed !== null ? ` The other parts of the form add up to ${fmt(agreed)}. That is probably the right number.` : "";
+        add(3, "Too many people per family", `${fmt(ppl)} people for ${fmt(hh)} families is ${pp.toFixed(1)} people per family.${tip}`);
+      }
+    }
+    if (hh && ppl !== null && ppl === hh && (n.age_0_17 || 0) > 0) {
+      add(2, "People equals families", `People (${fmt(ppl)}) is exactly the same as families, yet ${fmt(n.age_0_17)} children are listed. Were families typed into the people box?`);
+    }
+
+    // 4-6. Parts that should add up to total people
+    const checkSum = (label, s) => {
+      if (s === null || ppl === null || s === ppl) return;
+      const off = Math.abs(s - ppl) / Math.max(ppl, 1) * 100;
+      add(off > S.pct ? 3 : 2, `${label} don't add up`, `${label} add up to ${fmt(s)}, but total people says ${fmt(ppl)} (off by ${fmt(Math.abs(s - ppl))}).`);
+    };
+    checkSum("Age groups", ageSum);
+    checkSum("Ethnicity groups", ethSum);
+    checkSum("ZIP code counts", zipSum);
+
+    // 7. ZIP breakdown missing or outside the service area
+    if (files.zips && !isLink2Feed && !zr.length) add(2, "No ZIP code breakdown", "This form report has no people-by-ZIP rows. Houston's ZIP file needs them.");
+    if (serviceZips) {
+      const outside = zr.filter(z => !serviceZips.has(z.zip));
+      if (outside.length) add(2, "ZIP code outside service area", `${outside.map(z => `${z.zip} (${fmt(num(z.people))} people)`).join(", ")} is not one of MCFB's ZIP codes. Typo, or a neighbor from outside the area?`);
+    }
+
+    // 8. Veterans
+    if (n.veterans !== null && ppl !== null) {
+      const adults = (n.age_18_64 || 0) + (n.age_65_plus || 0);
+      if (n.veterans > ppl) add(3, "More veterans than people", `${fmt(n.veterans)} veterans out of ${fmt(ppl)} people.`);
+      else if (adults && n.veterans > adults) add(3, "More veterans than adults", `${fmt(n.veterans)} veterans but only ${fmt(adults)} adults.`);
+    }
+
+    // 9. % food from MCFB, meals served
+    if (n.pct_food_from_mcfb !== null && (n.pct_food_from_mcfb < 0 || n.pct_food_from_mcfb > 100)) add(3, "Percent out of range", `% food from MCFB is ${fmt(n.pct_food_from_mcfb)}. It must be between 0 and 100.`);
+    if (p && n.meals_served !== null && !isMealSite) add(2, "Meals served on a non-meal site", `Meals served is filled in (${fmt(n.meals_served)}), but this partner is a ${p.type.toLowerCase()}.`);
+    if (isMealSite && n.meals_served === null) add(2, "Meals served is blank", "This partner is a meal site but meals served is blank.");
+
+    // 10. Duplicate reports
+    const same = byPartner[r.partner_id] || [];
+    if (same.length > 1) {
+      const others = same.filter(o => o !== r);
+      const twin = others.find(o => REQUIRED.every(k => (o[k] || "") === (r[k] || "")));
+      const ids = others.map(o => o.report_id).join(", ");
+      add(3, "Sent more than once", twin
+        ? `Partner ${r.partner_id} also sent ${twin.report_id} with exactly the same numbers. Counting both would double its people. Keep one.`
+        : `Partner ${r.partner_id} sent ${same.length} reports this month (also ${ids}). Check whether both should count.`);
+    }
+
+    // 11. Size compared with the partner's usual size
+    if (p && hh) {
+      const fpw = num(p.families_per_week);
+      const isMarket = /mobile market/i.test(r.report_kind || "") || /mobile market/i.test(p.type || "");
+      const dists = num(e?.distributions_expected_nov) || num(e?.reports_due) || 1;
+      const usual = fpw ? (isMarket ? fpw * dists : fpw * 4.33) : null; // markets: families per event
+      if (usual) {
+        const ratio = hh / usual;
+        if (ratio >= S.big) add(2, "Much bigger than usual", `${fmt(hh)} families is ${ratio.toFixed(1)}× this partner's usual size (about ${fmt(Math.round(usual))} a month).`);
+        else if (ratio <= S.small) add(2, "Much smaller than usual", `${fmt(hh)} families is only ${Math.round(ratio * 100)}% of this partner's usual size (about ${fmt(Math.round(usual))} a month).`);
+      }
+    }
+
+    // 12. Report kind / source matches what was expected
+    if (files.expected) {
+      if (!e) add(2, "Not on the expected list", `${r.partner_id} was not expected to report this month. New partner, or wrong partner ID?`);
+      else {
+        if (e.report_kind && r.report_kind && e.report_kind !== r.report_kind) add(2, "Different report type", `Sent as "${r.report_kind}" but expected "${e.report_kind}".`);
+        if (/^yes$/i.test(e.on_link2feed || "") && !isLink2Feed) add(2, "Link2Feed partner used the form", "This partner is on Link2Feed, but the numbers came from a form. Check they aren't counted twice.");
+      }
+    }
+
+    // 13. Mobile market date
+    if (r.date_of_distribution) {
+      if (month && !r.date_of_distribution.startsWith(month)) add(2, "Market date outside the month", `Market date ${r.date_of_distribution} is not in ${monthName(month)}.`);
+      const hol = holidayName(r.date_of_distribution);
+      if (hol) add(2, "Market date is a holiday", `Market date ${r.date_of_distribution} is ${hol}. Was the market really held that day?`);
+    } else if (/mobile market/i.test(r.report_kind || "")) add(2, "Market date missing", "Mobile market report with no market date.");
+
+    // 14. Late
+    if (due && r.submitted_on && r.submitted_on > due) {
+      const days = Math.round((new Date(r.submitted_on) - new Date(due)) / 86400000);
+      add(1, "Sent late", `Sent ${r.submitted_on}, ${days} day${days === 1 ? "" : "s"} after the ${due} due date.`);
+    }
+
+    flags.sort((a, b) => b.level - a.level);
+    const level = flags.length ? flags[0].level : 0;
+    return { report: r, partner: p, flags, level, agreed, ageSum, ethSum, zipSum, zipRows: zr };
+  });
+
+  // Missing reports: owed but not received
+  const missing = [];
+  for (const e of files.expected || []) {
+    const owed = num(e.reports_due) ?? 1;
+    const got = (byPartner[e.partner_id] || []).length;
+    if (owed > 0 && got < owed) missing.push({ partner_id: e.partner_id, report_kind: e.report_kind, owed, got, on_link2feed: e.on_link2feed, partner: partners[e.partner_id] });
+  }
+
+  return { month, due, results, missing, settings: S };
+}
+
+if (typeof module !== "undefined") module.exports = { parseCSV, detectType, analyze, DEFAULT_SETTINGS };
+</script>
+
+<script>
+/* ================= SCREEN CODE ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const LEVEL = { 3: ["red", "🔴 Likely mistake"], 2: ["amber", "🟡 Worth a check"], 1: ["grey", "⚪ For your info"] };
+const DECISIONS = {
+  open: ["grey", "Not reviewed"],
+  mistake: ["red", "Mistake: contacting partner"],
+  fixed: ["green", "Fixed in Airtable"],
+  ok: ["blue", "Not a mistake"],
+};
+const DEFAULT_REMINDER = "Hi {partner} team, this is the Montgomery County Food Bank. We haven't received your {month} monthly report yet. Could you send it this week? If you need help with the form, just reply and we'll walk you through it. Thank you for all you do!";
+
+const files = {};
+let result = null;
+let settings = load("rc_settings", DEFAULT_SETTINGS);
+let review = {}; // key -> {status, note}
+let sent = {};   // partner -> true
+
+function load(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || "{}") }; } catch { return { ...d }; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); }
+
+/* ---------- Loading files ---------- */
+const drop = $("#drop"), input = $("#fileInput");
+drop.onclick = () => input.click();
+input.onchange = () => readFiles(input.files);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); readFiles(e.dataTransfer.files); };
+
+async function readFiles(list) {
+  for (const f of list) {
+    const rows = parseCSV(await f.text());
+    const type = detectType(rows);
+    if (type) files[type] = rows, files[type].fileName = f.name;
+    else toast(`Didn't recognise ${f.name}. Skipped.`);
+  }
+  renderFileList();
+}
+function renderFileList() {
+  $("#fileList").innerHTML = Object.entries(FILE_TYPES).map(([k, t]) => {
+    const f = files[k];
+    const why = { reports: "required", zips: "checks ZIP totals", expected: "finds missing reports", partners: "compares with usual size", zipcodes: "checks service area" }[k];
+    return `<div class="file ${f ? "ok" : ""}">${f ? "✅" : "⬜"} <b>${t.label}</b><small>${f ? `${esc(f.fileName)} · ${f.length} rows` : `Not added (${why})`}</small></div>`;
+  }).join("");
+  $("#btnCheck").disabled = !files.reports;
+  $("#checkHint").textContent = files.reports ? "Ready. Optional files make the checks better." : "Add at least the monthly reports file to start.";
+}
+renderFileList();
+
+$("#btnCheck").onclick = run;
+$("#btnRestart").onclick = () => { $("#resultsView").classList.add("hidden"); $("#loadView").classList.remove("hidden"); $("#btnRestart").classList.add("hidden"); };
+
+function run() {
+  result = analyze(files, settings);
+  review = load("rc_review_" + result.month, {});
+  sent = load("rc_sent_" + result.month, {});
+  $("#loadView").classList.add("hidden");
+  $("#resultsView").classList.remove("hidden");
+  $("#btnRestart").classList.remove("hidden");
+  $("#reminderText").value = localStorage.getItem("rc_reminder") || DEFAULT_REMINDER;
+  renderAll();
+}
+
+/* ---------- Results ---------- */
+const keyOf = x => x.report.report_id;
+const statusOf = x => review[keyOf(x)]?.status || "open";
+
+function renderAll() { renderTiles(); renderProblems(); renderMissing(); renderClean(); }
+
+function renderTiles() {
+  const R = result.results;
+  const red = R.filter(x => x.level === 3).length, amber = R.filter(x => x.level === 2).length;
+  const reviewed = R.filter(x => x.level >= 2 && statusOf(x) !== "open").length;
+  const tile = (cls, n, l) => `<div class="tile ${cls}"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+  $("#tiles").innerHTML =
+    tile("", R.length, `reports for ${esc(monthName(result.month))}`) +
+    tile("red", red, "🔴 likely mistakes") +
+    tile("amber", amber, "🟡 worth a check") +
+    tile("blue", result.missing.length, files.expected ? "📋 missing reports" : "📋 add 'who owes a report' file") +
+    tile("green", `${reviewed}/${red + amber}`, "reviewed so far");
+}
+
+function renderProblems() {
+  const sev = $("#fSev").value, st = $("#fStatus").value, q = $("#fSearch").value.trim().toLowerCase();
+  const list = result.results
+    .filter(x => x.flags.length)
+    .filter(x => sev === "all" || x.level === Number(sev))
+    .filter(x => st === "all" || (st === "open" ? statusOf(x) === "open" : statusOf(x) !== "open"))
+    .filter(x => !q || x.report.report_id.toLowerCase().includes(q) || x.report.partner_id.toLowerCase().includes(q))
+    .sort((a, b) => b.level - a.level || b.flags.length - a.flags.length);
+  $("#problemList").innerHTML = list.length ? list.map(x => {
+    const [cls, lab] = LEVEL[x.level]; const [dc, dl] = DECISIONS[statusOf(x)];
+    const r = x.report;
+    return `<div class="item" data-id="${esc(r.report_id)}">
+      <div><div class="head"><span class="pill ${cls}">${lab}</span>${esc(r.report_id)} · ${esc(r.partner_id)} <span class="muted" style="font-weight:400">· ${esc(x.partner?.type || r.report_kind)}</span></div>
+      <ul>${x.flags.map(f => `<li><b>${esc(f.title)}${/[?!]$/.test(f.title) ? "" : "."}</b> ${esc(f.detail)}</li>`).join("")}</ul></div>
+      <div class="status"><span class="pill ${dc}">${dl}</span>${review[r.report_id]?.note ? `<div class="muted" style="max-width:180px;white-space:normal">📝 ${esc(review[r.report_id].note)}</div>` : ""}</div>
+    </div>`;
+  }).join("") : `<div class="empty">Nothing here. ${st === "open" ? "Every flagged report has been reviewed. 🎉" : ""}</div>`;
+  document.querySelectorAll("#problemList .item").forEach(el => el.onclick = () => openDetail(el.dataset.id));
+}
+["#fSev", "#fStatus"].forEach(s => $(s).onchange = renderProblems);
+$("#fSearch").oninput = renderProblems;
+
+function renderMissing() {
+  const box = $("#missingList");
+  if (!files.expected) { box.innerHTML = `<div class="card empty">Add the "who owes a report" export to see missing reports.</div>`; return; }
+  if (!result.missing.length) { box.innerHTML = `<div class="card empty">Everyone who owed a report has sent one. 🎉</div>`; return; }
+  box.innerHTML = `<div class="card"><h2>${result.missing.length} partner${result.missing.length === 1 ? " hasn't" : "s haven't"} reported for ${esc(monthName(result.month))}</h2>
+    <table><tr><th>Partner</th><th>Type</th><th class="num">Owed</th><th class="num">Got</th><th></th></tr>
+    ${result.missing.map(m => `<tr>
+      <td><b>${esc(m.partner_id)}</b>${/^yes$/i.test(m.on_link2feed || "") ? `<div class="muted" style="font-size:12px">On Link2Feed: pull it yourself</div>` : ""}</td>
+      <td>${esc(m.partner?.type || m.report_kind)}</td><td class="num">${m.owed}</td><td class="num">${m.got}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="small" data-copy="${esc(m.partner_id)}">📋 Copy reminder</button>
+      <label style="font-size:13px;margin-left:6px"><input type="checkbox" data-sent="${esc(m.partner_id)}" ${sent[m.partner_id] ? "checked" : ""}> Sent</label></td></tr>`).join("")}
+    </table></div>`;
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    const p = result.missing.find(m => m.partner_id === b.dataset.copy);
+    const name = p.partner?.label || p.partner_id;
+    const text = $("#reminderText").value.replaceAll("{partner}", name).replaceAll("{month}", monthName(result.month));
+    try { await navigator.clipboard.writeText(text); toast("Reminder copied. Paste it into your text or email."); }
+    catch { prompt("Copy this reminder:", text); }
+  });
+  box.querySelectorAll("[data-sent]").forEach(c => c.onchange = () => { sent[c.dataset.sent] = c.checked; save("rc_sent_" + result.month, sent); });
+}
+$("#reminderText").oninput = e => localStorage.setItem("rc_reminder", e.target.value);
+
+function renderClean() {
+  const clean = result.results.filter(x => !x.flags.length);
+  $("#cleanList").innerHTML = clean.length ? `<div class="card"><table><tr><th>Report</th><th>Partner</th><th>Type</th><th class="num">Families</th><th class="num">People</th><th>Sent</th></tr>
+    ${clean.map(x => `<tr data-id="${esc(x.report.report_id)}" style="cursor:pointer"><td>${esc(x.report.report_id)}</td><td>${esc(x.report.partner_id)}</td><td>${esc(x.partner?.type || x.report.report_kind)}</td>
+    <td class="num">${fmt(Number(x.report.total_households))}</td><td class="num">${fmt(Number(x.report.total_individuals))}</td><td>${esc(x.report.submitted_on)}</td></tr>`).join("")}</table></div>`
+    : `<div class="empty">No report passed every check.</div>`;
+  document.querySelectorAll("#cleanList tr[data-id]").forEach(el => el.onclick = () => openDetail(el.dataset.id));
+}
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
+  ["problems", "missing", "clean"].forEach(n => $("#tab-" + n).classList.toggle("hidden", n !== t.dataset.tab));
+});
+
+/* ---------- Detail view ---------- */
+function openDetail(id) {
+  const x = result.results.find(y => y.report.report_id === id);
+  const r = x.report, p = x.partner, ppl = Number(r.total_individuals);
+  const line = (label, val, check) => {
+    const bad = check !== undefined && check !== null && r.total_individuals !== "" && check !== ppl;
+    return `<tr class="${bad ? "bad" : ""}"><td>${label}</td><td class="num">${val}</td><td>${bad ? "❌ doesn't match people" : check !== undefined && check !== null ? "✅" : ""}</td></tr>`;
+  };
+  const v = k => r[k] === "" ? `<span style="color:var(--amber)">blank</span>` : fmt(Number(r[k]));
+  const rec = review[id] || { status: "open", note: "" };
+  $("#detailBody").innerHTML = `
+    <div class="row"><h3 style="flex:1">${esc(r.report_id)} · Partner ${esc(r.partner_id)}</h3><button class="small" id="dClose">✕ Close</button></div>
+    <div class="muted">${esc(p?.type || r.report_kind)}${p?.town ? " · " + esc(p.town) : ""} · ${esc(r.source)} · sent ${esc(r.submitted_on)}${r.date_of_distribution ? " · market on " + esc(r.date_of_distribution) : ""}</div>
+    ${x.flags.length ? `<div style="margin-top:12px">${x.flags.map(f => `<div style="margin:5px 0"><span class="pill ${LEVEL[f.level][0]}">${LEVEL[f.level][1]}</span><b>${esc(f.title)}${/[?!]$/.test(f.title) ? "" : "."}</b> ${esc(f.detail)}</div>`).join("")}</div>`
+      : `<div class="hint">✅ This report passed every check.</div>`}
+    ${x.agreed !== null && x.agreed !== ppl ? `<div class="hint">💡 The age, ethnicity and ZIP parts all agree on <b>${fmt(x.agreed)}</b> people. If the total is a typo, that is likely the right number.</div>` : ""}
+    <div class="grid2" style="margin-top:12px">
+      <table>
+        <tr><th>The numbers</th><th class="num">Reported</th><th></th></tr>
+        <tr><td>Families</td><td class="num">${v("total_households")}</td><td></td></tr>
+        <tr><td><b>People</b></td><td class="num"><b>${v("total_individuals")}</b></td><td></td></tr>
+        ${line("Ages added up", x.ageSum === null ? "—" : fmt(x.ageSum), x.ageSum)}
+        ${line("Ethnicity added up", x.ethSum === null ? "—" : fmt(x.ethSum), x.ethSum)}
+        ${line("ZIP codes added up", x.zipSum === null ? "—" : fmt(x.zipSum), x.zipSum)}
+        <tr><td>Veterans</td><td class="num">${v("veterans")}</td><td></td></tr>
+        <tr><td>% food from MCFB</td><td class="num">${v("pct_food_from_mcfb")}</td><td></td></tr>
+        ${r.meals_served ? `<tr><td>Meals served</td><td class="num">${v("meals_served")}</td><td></td></tr>` : ""}
+        ${p?.families_per_week ? `<tr><td class="muted">Usual families a week</td><td class="num muted">${fmt(Number(p.families_per_week))}</td><td></td></tr>` : ""}
+      </table>
+      <table>
+        <tr><th>Breakdown</th><th class="num">People</th></tr>
+        ${["age_0_17", "age_18_64", "age_65_plus", "eth_black", "eth_hispanic", "eth_white", "eth_asian", "eth_other"].map(k => `<tr><td>${NICE[k][0].toUpperCase() + NICE[k].slice(1)}</td><td class="num">${v(k)}</td></tr>`).join("")}
+        ${x.zipRows.map(z => `<tr><td>ZIP ${esc(z.zip)}</td><td class="num">${fmt(Number(z.people))}</td></tr>`).join("")}
+      </table>
+    </div>
+    ${x.flags.some(f => f.level >= 2) ? `
+    <div class="card decision" style="margin:16px 0 0;background:#fafbfc">
+      <b>Your decision</b>
+      ${Object.entries(DECISIONS).map(([k, [, l]]) => `<label><input type="radio" name="dec" value="${k}" ${rec.status === k ? "checked" : ""}> ${l}</label>`).join("")}
+      <input type="text" id="dNote" placeholder="Note, e.g. 'Called partner, real number is 1,894'" value="${esc(rec.note || "")}" style="width:100%;margin-top:6px">
+      <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="primary" id="dSave">Save</button></div>
+    </div>` : ""}`;
+  $("#detailModal").classList.remove("hidden");
+  $("#dClose").onclick = closeDetail;
+  const s = $("#dSave");
+  if (s) s.onclick = () => {
+    const status = document.querySelector('input[name="dec"]:checked')?.value || "open";
+    review[id] = { status, note: $("#dNote").value.trim(), at: new Date().toISOString() };
+    save("rc_review_" + result.month, review);
+    closeDetail(); renderTiles(); renderProblems(); toast("Saved");
+  };
+}
+function closeDetail() { $("#detailModal").classList.add("hidden"); }
+$("#detailModal").onclick = e => { if (e.target.id === "detailModal") closeDetail(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") { closeDetail(); $("#settingsModal").classList.add("hidden"); } });
+
+/* ---------- Downloads ---------- */
+function csvCell(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v; }
+function download(name, rows) {
+  const text = "﻿" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("#btnDownload").onclick = () => {
+  const rows = [["report_id", "partner_id", "partner_type", "level", "problem", "reason", "families", "people", "likely_people", "submitted_on", "decision", "note"]];
+  for (const x of result.results) for (const f of x.flags) rows.push([
+    x.report.report_id, x.report.partner_id, x.partner?.type || x.report.report_kind, LEVEL[f.level][1].slice(3), f.title, f.detail,
+    x.report.total_households, x.report.total_individuals, x.agreed !== null && String(x.agreed) !== x.report.total_individuals ? x.agreed : "",
+    x.report.submitted_on, DECISIONS[statusOf(x)][1], review[x.report.report_id]?.note || ""]);
+  download(`report-check-${result.month}.csv`, rows);
+};
+$("#btnDownloadMissing").onclick = () => {
+  const rows = [["partner_id", "partner_type", "reports_owed", "reports_received", "on_link2feed", "reminder_sent"]];
+  for (const m of result.missing) rows.push([m.partner_id, m.partner?.type || m.report_kind, m.owed, m.got, m.on_link2feed || "", sent[m.partner_id] ? "yes" : "no"]);
+  download(`missing-reports-${result.month}.csv`, rows);
+};
+
+/* ---------- Settings ---------- */
+const SFIELDS = { due: "#sDue", maxPP: "#sMaxPP", big: "#sBig", small: "#sSmall", pct: "#sPct" };
+function fillSettings(s) { for (const [k, sel] of Object.entries(SFIELDS)) $(sel).value = s[k]; }
+$("#btnSettings").onclick = () => { fillSettings(settings); $("#settingsModal").classList.remove("hidden"); };
+$("#settingsModal").onclick = e => { if (e.target.id === "settingsModal") $("#settingsModal").classList.add("hidden"); };
+$("#sReset").onclick = () => fillSettings(DEFAULT_SETTINGS);
+$("#sSave").onclick = () => {
+  for (const [k, sel] of Object.entries(SFIELDS)) settings[k] = k === "due" ? $(sel).value : Number($(sel).value);
+  save("rc_settings", settings);
+  $("#settingsModal").classList.add("hidden");
+  if (files.reports && result) { result = analyze(files, settings); renderAll(); }
+  toast("Settings saved");
+};
+</script>
+</body>
+</html>
