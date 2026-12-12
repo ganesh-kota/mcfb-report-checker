@@ -637,7 +637,8 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); readFile
 let unknown = []; // files we couldn't recognise: {name, rows}
 const savedMaps = () => load("rc_colmaps", {});
 
-async function readFiles(list) {
+async function readFiles(fileList) {
+  const list = Array.from(fileList); // copy first: the picker's list is cleared once we reset it
   for (const f of list) {
     let rows;
     try { rows = parseCSV(await f.text()); } catch { rows = []; }
