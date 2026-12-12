@@ -30,10 +30,13 @@ It reads the monthly report exports and runs common-sense checks on every report
    - `shared_partners.csv`: partner list (type, usual size)
    - `shared_zip_codes.csv`: service-area ZIP codes
    - `p4a_visits_deidentified.csv`: Link2Feed visits with a random code per person and no names (for the People by ZIP tab)
+   - `partner_emails_MADE_UP.csv`: **invented** partner emails (`@example.org`) that fill in the To: line on email drafts. Optional.
+
+   If a file has different column names, the tool matches them loosely ("Total Individuals" = `total_individuals`). If it still can't tell, it asks which column is which and remembers your answer.
 3. Click **Check reports**.
 4. Work through the **Problems** tab. Each report is one line (IDs · Urgency · Issue). Click to expand it and see the details, the related fields (✅/❗ with the expected number), and a decision box.
    The **Simple list** tab shows one line per problem (Report · Partner · Issue · Detail), including missing reports.
-5. Open the **Missing reports** tab: copy a reminder, send it yourself, and tick "Sent".
+5. Open the **Missing reports** tab: click **✉️ Email draft** (or 📋 Copy for a text), check it, send it yourself, and tick "Sent". On a problem card, **✉️ Email partner to confirm** drafts a note listing what looks wrong.
 6. **People by ZIP** tab: different people per ZIP code, each person counted once (from the visits file).
 7. Click **Download** to save the full list, the simple list, the missing list or the ZIP counts as a spreadsheet.
 
@@ -75,6 +78,8 @@ The food bank planted 15 issues in the sample data. **The checker catches all 15
 - Every check above, on the sample exports
 - Review decisions and notes, filters and search
 - Missing-report list with editable reminder drafts
+- **Email drafts** open in the staff member's own email app (a standard `mailto:` link). No email server, no password, and nothing is sent until a person presses Send.
+- **Flexible columns:** loose name matching, a column-matching screen for unrecognised files (remembered for next time), and a warning when a column is missing and a check had to be skipped
 - People by ZIP with each person counted once, from de-identified visits
 - Expandable issue cards, and a simple one-line-per-problem list
 - CSV downloads that open in Excel
@@ -83,6 +88,7 @@ The food bank planted 15 issues in the sample data. **The checker catches all 15
 
 - Data is the food bank's invented sample data (from the event pack), copied into `sample-data/`
 - "Usual size" comes from the partner list's `families_per_week`, not from past months' reports
+- Partner emails are invented (`@example.org`). Real partner contact details are private and aren't in the sample data. Staff can type the address in their email app, or keep a local `partner_id, email` file.
 
 **Data:** Sample files only, in [`sample-data/`](sample-data/). No names of people served are used anywhere. Reports are by partner ID and totals.
 

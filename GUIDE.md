@@ -94,7 +94,7 @@ What it does **not** do:
 
 ### Step 1: Get the files
 
-**For the demo:** use the 6 files in the `sample-data/` folder.
+**For the demo:** use the 7 files in the `sample-data/` folder. Pick them **all at once** (Ctrl+A in the file picker).
 
 **For real use:** export these from Airtable as CSV:
 
@@ -106,6 +106,9 @@ What it does **not** do:
 | Partner list | Partner type and usual size | Recommended (size checks) |
 | Service-area ZIP codes | MCFB's 21 ZIP codes | Optional |
 | Link2Feed visits (no names) | One row per visit, with a random code per person | Optional (People by ZIP tab) |
+| Partner emails | `partner_id, email`, kept on your computer | Optional (fills in To: on email drafts) |
+
+**Different column names?** The tool matches names loosely, so "Total Individuals", "total_individuals" and "TotalIndividuals" are all the same. If it still doesn't recognise a file, a yellow box asks *"What is this file?"* and *"Which column is total people?"* using drop-downs. Your answer is remembered for files with the same columns. If an optional column is missing, the results page says which check was skipped.
 
 ### Step 2: Open the tool
 
@@ -126,7 +129,8 @@ Double-click **`report-checker.html`**. It opens in your browser.
   - **Details:** what's wrong, in plain words, plus anything else noticed on that report
   - **Related fields:** total people, total families, and the age, ethnicity and ZIP checks, each marked ✅ or ❗ with the **expected** number when the tool can work it out
   - **See all numbers:** every field on the report
-- Contact the partner if needed, and **fix the number in Airtable yourself**.
+- Contact the partner if needed. **✉️ Email partner to confirm** opens a draft in your email app listing what looks wrong. Check it and press Send yourself.
+- **Fix the number in Airtable yourself.**
 - Pick a decision, add a note, and click **Save**:
   - *Mistake: contacting partner*
   - *Fixed in Airtable*
@@ -140,7 +144,7 @@ The **📄 Simple list** tab shows **one line per problem** (Report · Partner �
 
 - Open the **📋 Missing reports** tab.
 - Edit the reminder text on the right if you want.
-- Click **📋 Copy reminder**, paste it into a text or email, and **send it yourself**.
+- Click **✉️ Email draft** to open the reminder in your email app (Outlook, Gmail...), or **📋 Copy** to paste it into a text. **Check it and send it yourself.**
 - Tick **Sent**.
 
 ### Step 7: Download
@@ -461,7 +465,9 @@ Edit `FILE_TYPES` near the top of the engine. Each file type lists the columns i
 Use the files in `sample-data/`.
 
 - [ ] Open `report-checker.html`. The load screen appears.
-- [ ] Add all 6 files. All 6 boxes turn green ✅.
+- [ ] Add all 7 files. All 7 boxes turn green ✅.
+- [ ] Add a CSV with unknown columns. A yellow box asks what it is and which column is which.
+- [ ] Click **✉️ Email partner to confirm** on R30113. Your email app opens a draft. Nothing is sent.
 - [ ] Click **Check reports**. The tiles show **90 / 9 / 5 / 3 / 0 of 14**.
 - [ ] Click the **R30113** line. It expands: total people 189,400 ❗, Expected ~1,894, and the age, ethnicity and ZIP checks show "Does not match".
 - [ ] Choose "Mistake: contacting partner", add a note, and click Save. The status changes and the tile shows **1/14**.

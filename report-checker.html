@@ -104,6 +104,10 @@
   .settings input { width: 120px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f2933; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 14px; z-index: 20; }
   .hidden { display: none !important; }
+  .unknown { border: 1px solid #f0c36d; background: #fffaf0; border-radius: 9px; padding: 12px 14px; margin-top: 12px; }
+  .unknown table td { border: none; padding: 4px 8px 4px 0; }
+  .warn { background: var(--amber-bg); color: #6b3d00; border-radius: 8px; padding: 9px 14px; margin-bottom: 14px; font-size: 14px; }
+  .warn ul { margin: 4px 0 0; padding-left: 18px; }
 </style>
 </head>
 <body>
@@ -129,6 +133,7 @@
         <input id="fileInput" type="file" accept=".csv,text/csv" multiple class="hidden">
       </div>
       <div class="files" id="fileList"></div>
+      <div id="unknownFiles"></div>
       <div class="privacy">🔒 Your files are read on this computer only. Nothing is uploaded or sent anywhere, and nothing is changed in Airtable or Link2Feed.</div>
     </div>
     <div class="card">
@@ -142,6 +147,7 @@
   <!-- STEP 2: RESULTS -->
   <section id="resultsView" class="hidden">
     <div class="tiles" id="tiles"></div>
+    <div id="warnings"></div>
     <div class="tabs">
       <button class="tab active" data-tab="problems">⚠️ Problems</button>
       <button class="tab" data-tab="simple">📄 Simple list</button>
@@ -188,7 +194,7 @@
         </div>
         <div class="card">
           <h2>Reminder draft</h2>
-          <p class="muted" style="margin-top:0;font-size:13px">Edit it here. <code>{partner}</code> and <code>{month}</code> are filled in for you. Copy it, then send it yourself by text or email.</p>
+          <p class="muted" style="margin-top:0;font-size:13px">Edit it here. <code>{partner}</code> and <code>{month}</code> are filled in for you. <b>✉️ Email draft</b> opens it in your email app (Outlook, Gmail...) for you to check and send. <b>📋 Copy</b> is for texts.</p>
           <textarea id="reminderText"></textarea>
         </div>
       </div>
@@ -256,21 +262,84 @@ function parseCSV(text) {
   return rows.slice(1).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? "").trim()])));
 }
 
-/** Work out which export a file is from its column names. */
+/** Each export, the columns it must have, and other names those columns often go by.
+    Column names are matched loosely: "Total Individuals", "total_individuals" and
+    "TotalIndividuals" are all the same. Staff can also match columns by hand on screen. */
 const FILE_TYPES = {
-  reports:  { label: "Monthly reports",          why: "required",                     need: ["report_id", "partner_id", "total_households", "total_individuals"] },
-  zips:     { label: "Reports by ZIP",           why: "checks ZIP totals",            need: ["report_id", "zip", "people"] },
-  expected: { label: "Who owes a report",        why: "finds missing reports",        need: ["partner_id", "reports_due"] },
-  partners: { label: "Partner list",             why: "compares with usual size",     need: ["partner_id", "type", "families_per_week"] },
-  zipcodes: { label: "Service-area ZIPs",        why: "checks service area",          need: ["zip", "in_mcfb_service_area"] },
-  visits:   { label: "Link2Feed visits (no names)", why: "counts people once by ZIP", need: ["visit_id", "visit_date", "person_key", "home_zip"] },
+  reports:  { label: "Monthly reports", why: "required", need: {
+    report_id: ["report", "report_number", "report_no", "record_id"],
+    partner_id: ["partner", "partner_code", "agency_id", "agency"],
+    total_households: ["households", "families", "total_families", "num_households", "households_served"],
+    total_individuals: ["individuals", "total_people", "people_served", "persons", "individuals_served"] } },
+  visits:   { label: "Link2Feed visits (no names)", why: "counts people once by ZIP", need: {
+    visit_id: ["visit", "visit_number"], visit_date: ["date", "visited_on"],
+    person_key: ["client_key", "person_id", "random_key", "client_code"], home_zip: ["zip", "zip_code", "client_zip"] } },
+  zips:     { label: "Reports by ZIP", why: "checks ZIP totals", need: {
+    report_id: ["report", "report_number", "record_id"], zip: ["zip_code", "zipcode", "postal_code"],
+    people: ["individuals", "people_served", "persons", "count"] } },
+  partners: { label: "Partner list", why: "compares with usual size", need: {
+    partner_id: ["partner", "partner_code", "agency_id"], type: ["partner_type", "agency_type", "site_type"],
+    families_per_week: ["families_weekly", "usual_families_per_week", "avg_families_per_week", "families_a_week"] } },
+  expected: { label: "Who owes a report", why: "finds missing reports", need: {
+    partner_id: ["partner", "partner_code", "agency_id"], reports_due: ["reports_owed", "expected_reports", "reports_expected", "due"] } },
+  contacts: { label: "Partner emails (optional)", why: "fills in the To: line on email drafts", need: {
+    partner_id: ["partner", "partner_code", "agency_id"], email: ["email_address", "contact_email", "e_mail"] } },
+  zipcodes: { label: "Service-area ZIPs", why: "checks service area", need: {
+    zip: ["zip_code", "zipcode", "postal_code"], in_mcfb_service_area: ["in_service_area", "service_area", "in_area"] } },
 };
-function detectType(rows) {
+/** Other names for the optional report columns. */
+const OPTIONAL_ALIASES = {
+  age_0_17: ["children", "kids", "ages_0_17", "age_0_to_17"], age_18_64: ["adults", "ages_18_64", "age_18_to_64"],
+  age_65_plus: ["seniors", "ages_65", "age_65", "age_65_and_over"], veterans: ["veteran", "vets"],
+  eth_black: ["black"], eth_hispanic: ["hispanic", "latino"], eth_white: ["white"], eth_asian: ["asian"], eth_other: ["other", "other_ethnicity"],
+  submitted_on: ["submitted", "date_submitted", "submission_date"], reporting_month: ["month", "report_month"],
+  report_kind: ["kind", "report_type"], date_of_distribution: ["distribution_date", "market_date"],
+  pct_food_from_mcfb: ["percent_food_from_mcfb", "pct_from_mcfb"], meals_served: ["meals"],
+  household_size: ["family_size", "people_in_household"], anonymous_visit: ["anonymous"], partner_id: ["partner", "partner_code", "agency_id"],
+};
+const norm = h => String(h).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+const headerSignature = rows => rows.length ? Object.keys(rows[0]).map(norm).sort().join("|") : "";
+
+/** Find which real column holds each field. Returns {field: header} or null if a needed one is missing. */
+function resolveColumns(type, headers) {
+  const map = {};
+  for (const [field, aliases] of Object.entries(FILE_TYPES[type].need)) {
+    const want = [field, ...aliases].map(norm);
+    const h = headers.find(x => want.includes(norm(x)));
+    if (!h) return null;
+    map[field] = h;
+  }
+  return map;
+}
+/** Work out which export a file is. savedMaps = column matches staff made by hand earlier. */
+function detectFile(rows, savedMaps) {
   if (!rows.length) return null;
-  const cols = Object.keys(rows[0]);
-  for (const [k, t] of Object.entries(FILE_TYPES)) if (t.need.every(c => cols.includes(c))) return k;
+  const headers = Object.keys(rows[0]);
+  const saved = savedMaps && savedMaps[headerSignature(rows)];
+  if (saved) return saved;
+  const order = Object.keys(FILE_TYPES).sort((a, b) => Object.keys(FILE_TYPES[b].need).length - Object.keys(FILE_TYPES[a].need).length);
+  for (const type of order) { const map = resolveColumns(type, headers); if (map) return { type, map }; }
   return null;
 }
+/** Copy values into the standard column names the checks use. Original columns are kept. */
+function applyColumns(rows, map) {
+  const headers = rows.length ? Object.keys(rows[0]) : [];
+  const extra = {};
+  for (const [field, aliases] of Object.entries(OPTIONAL_ALIASES)) {
+    if (map[field] || headers.includes(field)) continue;
+    const want = [field, ...aliases].map(norm);
+    const h = headers.find(x => want.includes(norm(x)) && !Object.values(map).includes(x));
+    if (h) extra[field] = h;
+  }
+  const all = { ...extra, ...map };
+  return rows.map(r => {
+    const o = { ...r };
+    for (const h of headers) { const k = norm(h); if (!(k in o)) o[k] = r[h]; } // "Submitted On" -> submitted_on
+    for (const [f, h] of Object.entries(all)) o[f] = r[h] ?? "";
+    return o;
+  });
+}
+function detectType(rows) { return detectFile(rows)?.type || null; } // kept for tests
 
 const num = v => (v === undefined || v === null || String(v).trim() === "") ? null : Number(String(v).replace(/,/g, ""));
 const fmt = n => n === null || n === undefined || Number.isNaN(n) ? "blank" : Number(n).toLocaleString("en-US");
@@ -317,6 +386,18 @@ function analyze(files, settingsIn) {
   const serviceZips = files.zipcodes ? new Set(files.zipcodes.filter(z => !/^no$/i.test(z.in_mcfb_service_area)).map(z => z.zip)) : null;
   const zipRows = {};
   for (const z of files.zips || []) (zipRows[z.report_id] ||= []).push(z);
+
+  const cols = new Set(reports.length ? Object.keys(reports[0]) : []);
+  const warnings = [];
+  const missingCols = list => list.filter(c => !cols.has(c));
+  if (missingCols(AGE).length) warnings.push(`Age columns not found (${missingCols(AGE).join(", ")}), so the age check was skipped.`);
+  if (missingCols(ETH).length) warnings.push(`Ethnicity columns not found (${missingCols(ETH).join(", ")}), so the ethnicity check was skipped.`);
+  if (!cols.has("veterans")) warnings.push("Veterans column not found, so the veterans check was skipped.");
+  if (!cols.has("submitted_on")) warnings.push("Submitted date not found, so the late check was skipped.");
+  if (!cols.has("reporting_month")) warnings.push("Reporting month not found. The month is unknown, so set the due date in Settings.");
+  if (!files.zips) warnings.push("Reports-by-ZIP file not added, so the ZIP total and service-area checks were skipped.");
+  if (!files.expected) warnings.push("'Who owes a report' file not added, so missing reports can't be found.");
+  if (!files.partners) warnings.push("Partner list not added, so the 'usual size' check was skipped.");
 
   const month = reports.find(r => r.reporting_month)?.reporting_month || "";
   const due = S.due || defaultDue(month);
@@ -389,7 +470,7 @@ function analyze(files, settingsIn) {
     checkSum("ZIP total doesn't match people", "People by ZIP", zipSum);
 
     // 7. Blank numbers
-    const blanks = REQUIRED.filter(k => n[k] === null);
+    const blanks = REQUIRED.filter(k => cols.has(k) && n[k] === null);
     if (blanks.length) add(2, "Blank instead of 0?", `${(t => t[0].toUpperCase() + t.slice(1))(blanks.map(k => NICE[k]).join(" and "))} left blank.`, `Blank: ${blanks.map(k => NICE[k]).join(", ")}. Was it zero, or forgotten?`);
 
     // 8. ZIP breakdown missing or outside the service area
@@ -481,7 +562,7 @@ function analyze(files, settingsIn) {
     if (owed > 0 && got < owed) missing.push({ partner_id: e.partner_id, report_kind: e.report_kind, owed, got, on_link2feed: e.on_link2feed, partner: partners[e.partner_id] });
   }
 
-  return { month, due, results, missing, settings: S };
+  return { month, due, results, missing, warnings, settings: S };
 }
 
 /** Count each person once per ZIP code, from de-identified visits (random person keys, no names). */
@@ -507,7 +588,12 @@ function countPeopleByZip(visits, month, zipcodes) {
   return { list, total, anon, uniqueOverall: everyone.size };
 }
 
-if (typeof module !== "undefined") module.exports = { parseCSV, detectType, analyze, countPeopleByZip, DEFAULT_SETTINGS };
+/** Build an email draft link. It opens the staff member's own email app; nothing is sent until they press Send. */
+function mailtoLink(to, subject, body) {
+  return `mailto:${encodeURIComponent(to || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+if (typeof module !== "undefined") module.exports = { parseCSV, detectType, detectFile, applyColumns, analyze, countPeopleByZip, mailtoLink, DEFAULT_SETTINGS };
 </script>
 
 <script>
@@ -521,6 +607,11 @@ const DECISIONS = {
   fixed: ["green", "Fixed in Airtable"],
   ok: ["blue", "Not a mistake"],
 };
+const emailOf = id => (files.contacts || []).find(c => c.partner_id === id)?.email || "";
+function openEmail(to, subject, body) {
+  window.location.href = mailtoLink(to, subject, body);
+  toast(to ? "Email draft opened. Check it, then press Send." : "Email draft opened. Add the partner's email, check it, then press Send.");
+}
 const DEFAULT_REMINDER = "Hi {partner} team, this is the Montgomery County Food Bank. We haven't received your {month} monthly report yet. Could you send it this week? If you need help with the form, just reply and we'll walk you through it. Thank you for all you do!";
 
 const files = {};
@@ -543,22 +634,66 @@ drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
 drop.ondragleave = () => drop.classList.remove("over");
 drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); readFiles(e.dataTransfer.files); };
 
+let unknown = []; // files we couldn't recognise: {name, rows}
+const savedMaps = () => load("rc_colmaps", {});
+
 async function readFiles(list) {
   for (const f of list) {
-    const rows = parseCSV(await f.text());
-    const type = detectType(rows);
-    if (type) { files[type] = rows; files[type].fileName = f.name; }
-    else toast(`Didn't recognise ${f.name}, so it was skipped.`);
+    let rows;
+    try { rows = parseCSV(await f.text()); } catch { rows = []; }
+    if (!rows.length) { unknown = unknown.filter(u => u.name !== f.name); unknown.push({ name: f.name, rows, empty: true }); continue; }
+    const found = detectFile(rows, savedMaps());
+    if (found) addFile(found.type, f.name, rows, found.map);
+    else { unknown = unknown.filter(u => u.name !== f.name); unknown.push({ name: f.name, rows }); }
   }
   renderFileList();
+}
+function addFile(type, name, rows, map) {
+  files[type] = applyColumns(rows, map);
+  files[type].fileName = name;
+  unknown = unknown.filter(u => u.name !== name);
 }
 function renderFileList() {
   $("#fileList").innerHTML = Object.entries(FILE_TYPES).map(([k, t]) => {
     const f = files[k];
     return `<div class="file ${f ? "ok" : ""}">${f ? "✅" : "⬜"} <b>${t.label}</b><small>${f ? `${esc(f.fileName)} · ${f.length.toLocaleString()} rows` : `Not added (${t.why})`}</small></div>`;
   }).join("");
+  renderUnknown();
   $("#btnCheck").disabled = !files.reports;
-  $("#checkHint").textContent = files.reports ? "Ready. Optional files make the checks better." : "Add at least the monthly reports file to start.";
+  $("#checkHint").textContent = files.reports ? "Ready. Optional files make the checks better." : "Add at least the monthly reports file to start. Tip: select all the files at once (Ctrl+A in the file picker).";
+}
+/* A file we didn't recognise: let staff say what it is and match its columns. Remembered for next time. */
+function renderUnknown() {
+  $("#unknownFiles").innerHTML = unknown.map((u, i) => {
+    if (u.empty) return `<div class="unknown">⚠️ <b>${esc(u.name)}</b> is empty or isn't a CSV file. Export it again as CSV.</div>`;
+    const headers = Object.keys(u.rows[0]);
+    const type = u.type || "";
+    const opts = (field, aliases) => {
+      const want = [field, ...aliases].map(norm);
+      const guess = headers.find(h => want.includes(norm(h))) || "";
+      return `<select data-col="${i}" data-field="${field}"><option value="">Choose a column</option>${headers.map(h => `<option ${h === guess ? "selected" : ""}>${esc(h)}</option>`).join("")}</select>`;
+    };
+    return `<div class="unknown">
+      <div>⚠️ <b>${esc(u.name)}</b> wasn't recognised. Its columns: <span class="muted">${headers.map(esc).join(", ")}</span></div>
+      <div class="row" style="margin-top:8px">What is this file?
+        <select data-type="${i}"><option value="">Choose</option>${Object.entries(FILE_TYPES).map(([k, t]) => `<option value="${k}" ${k === type ? "selected" : ""}>${t.label}</option>`).join("")}</select>
+        <button class="small" data-skip="${i}">Ignore this file</button></div>
+      ${type ? `<table style="margin-top:8px;width:auto">${Object.entries(FILE_TYPES[type].need).map(([f, a]) => `<tr><td>Which column is <b>${f.replaceAll("_", " ")}</b>?</td><td>${opts(f, a)}</td></tr>`).join("")}</table>
+        <div class="row" style="margin-top:8px"><button class="primary small" data-use="${i}">Use this file</button><span class="muted" style="font-size:13px">We'll remember this for files with the same columns.</span></div>` : ""}
+    </div>`;
+  }).join("");
+  document.querySelectorAll("[data-type]").forEach(sel => sel.onchange = () => { unknown[sel.dataset.type].type = sel.value; renderUnknown(); });
+  document.querySelectorAll("[data-skip]").forEach(b => b.onclick = () => { unknown.splice(Number(b.dataset.skip), 1); renderFileList(); });
+  document.querySelectorAll("[data-use]").forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.use), u = unknown[i], map = {};
+    for (const sel of document.querySelectorAll(`[data-col="${i}"]`)) {
+      if (!sel.value) { toast(`Choose a column for "${sel.dataset.field.replaceAll("_", " ")}".`); return; }
+      map[sel.dataset.field] = sel.value;
+    }
+    const maps = savedMaps(); maps[headerSignature(u.rows)] = { type: u.type, map }; save("rc_colmaps", maps);
+    addFile(u.type, u.name, u.rows, map);
+    renderFileList(); toast(`${u.name} added as "${FILE_TYPES[u.type].label}".`);
+  });
 }
 renderFileList();
 
@@ -579,7 +714,10 @@ function run() {
 
 /* ---------- Results ---------- */
 const statusOf = x => review[x.report.report_id]?.status || "open";
-function renderAll() { renderTiles(); renderProblems(); renderSimple(); renderMissing(); renderZip(); renderClean(); }
+function renderAll() { renderWarnings(); renderTiles(); renderProblems(); renderSimple(); renderMissing(); renderZip(); renderClean(); }
+function renderWarnings() {
+  $("#warnings").innerHTML = result.warnings.length ? `<div class="warn">ℹ️ <b>Some checks didn't run:</b><ul>${result.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
+}
 
 function renderTiles() {
   const R = result.results;
@@ -645,7 +783,9 @@ function cardHTML(x) {
       <div class="row" style="margin-top:8px">
         <input type="text" data-note="${esc(id)}" placeholder="Note, e.g. 'Called partner, real number is 1,894'" value="${esc(rec.note || "")}" style="flex:1">
         <button class="primary" data-save="${esc(id)}">Save</button>
-      </div>` : ""}
+      </div>
+      <div class="row" style="margin-top:8px"><button class="small" data-askmail="${esc(id)}">✉️ Email partner to confirm</button>
+        <span class="muted" style="font-size:13px">Opens a draft in your email app. Nothing is sent until you press Send.${emailOf(r.partner_id) ? "" : " No email on file for this partner."}</span></div>` : ""}
     </div>` : ""}
   </div>`;
 }
@@ -666,6 +806,13 @@ function renderProblems() {
   const box = $("#problemList");
   box.querySelectorAll("[data-toggle]").forEach(el => el.onclick = () => { const id = el.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); renderProblems(); });
   box.querySelectorAll("[data-all]").forEach(el => el.onclick = () => openDetail(el.dataset.all));
+  box.querySelectorAll("[data-askmail]").forEach(el => el.onclick = () => {
+    const x = result.results.find(y => y.report.report_id === el.dataset.askmail), r = x.report;
+    const name = x.partner?.label || r.partner_id, mon = monthName(result.month);
+    const lines = x.flags.filter(f => f.level >= 2).map(f => `- ${f.issue}: ${f.reason}`).join("\n");
+    openEmail(emailOf(r.partner_id), `Quick check on your ${mon} report (${r.report_id})`,
+      `Hi ${name} team,\n\nThank you for sending your ${mon} monthly report (${r.report_id}). While checking it, we noticed:\n\n${lines}\n\nCould you reply with the correct numbers, or let us know if they're right as sent?\n\nThank you for all you do,\nMontgomery County Food Bank, Programs team`);
+  });
   box.querySelectorAll("[data-save]").forEach(el => el.onclick = () => {
     const id = el.dataset.save;
     const status = box.querySelector(`input[name="dec-${CSS.escape(id)}"]:checked`)?.value || "open";
@@ -715,9 +862,15 @@ function renderMissing() {
     ${result.missing.map(m => `<tr>
       <td><b>${esc(m.partner_id)}</b>${/^yes$/i.test(m.on_link2feed || "") ? `<div class="muted" style="font-size:12px">On Link2Feed: pull it yourself</div>` : ""}</td>
       <td>${esc(m.partner?.type || m.report_kind)}</td><td class="num">${m.owed}</td><td class="num">${m.got}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="small" data-copy="${esc(m.partner_id)}">📋 Copy reminder</button>
+      <td style="text-align:right;white-space:nowrap"><button class="small" data-mail="${esc(m.partner_id)}" title="${emailOf(m.partner_id) ? "To: " + esc(emailOf(m.partner_id)) : "No email on file. You'll add it in your email app."}">✉️ Email draft</button> <button class="small" data-copy="${esc(m.partner_id)}">📋 Copy</button>
       <label style="font-size:13px;margin-left:6px"><input type="checkbox" data-sent="${esc(m.partner_id)}" ${sent[m.partner_id] ? "checked" : ""}> Sent</label></td></tr>`).join("")}
     </table></div>`;
+  box.querySelectorAll("[data-mail]").forEach(b => b.onclick = () => {
+    const p = result.missing.find(m => m.partner_id === b.dataset.mail);
+    const name = p.partner?.label || p.partner_id;
+    const body = $("#reminderText").value.replaceAll("{partner}", name).replaceAll("{month}", monthName(result.month));
+    openEmail(emailOf(p.partner_id), `${monthName(result.month)} monthly report: reminder from Montgomery County Food Bank`, body);
+  });
   box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     const p = result.missing.find(m => m.partner_id === b.dataset.copy);
     const name = p.partner?.label || p.partner_id;
