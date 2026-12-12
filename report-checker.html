@@ -523,7 +523,8 @@ function analyze(files, settingsIn) {
     if (p && hh) {
       const fpw = num(p.families_per_week);
       const isMarket = /mobile market/i.test(r.report_kind || "") || /mobile market/i.test(p.type || "");
-      const dists = num(e?.distributions_expected_nov) || num(e?.reports_due) || 1;
+      const distKey = e && Object.keys(e).find(k => /^distributions_expected/.test(k)); // _nov, _dec, ... any month
+      const dists = num(distKey ? e[distKey] : null) || num(e?.reports_due) || 1;
       const usual = fpw ? (isMarket ? fpw * dists : fpw * 4.33) : null; // markets: families per event
       const famNow = expectedFamilies ?? hh;
       if (usual) {
