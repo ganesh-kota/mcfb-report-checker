@@ -38,8 +38,9 @@ It reads the monthly report exports and runs common-sense checks on every report
    The **Simple list** tab shows one line per problem (Report · Partner · Issue · Detail), including missing reports.
 5. **📧 Email summary** (Problems or Simple list tab) drafts **one email with everything**: counts, every likely mistake, every item worth a check, the missing partners, and what's been reviewed. Set who receives it once in ⚙️ Settings, for example the Programs Manager. **📋 Copy summary** is for Teams or chat.
 6. Open the **Missing reports** tab: click **✉️ Email draft** (or 📋 Copy for a text), check it, send it yourself, and tick "Sent". On a problem card, **✉️ Email partner to confirm** drafts a note listing what looks wrong.
-7. **People by ZIP** tab: different people per ZIP code, each person counted once (from the visits file).
-8. Click **Download** to save the full list, the simple list, the missing list or the ZIP counts as a spreadsheet.
+7. **📊 Totals** tab: every total as reported vs. after the suggested fixes (duplicates left out), plus people by ZIP from the form reports for Houston. **🖨 Print summary** makes a one-page PDF for leadership. **💾 Save progress** / **📂 Open progress** share decisions between staff.
+8. **People by ZIP** tab: different people per ZIP code, each person counted once (from the visits file).
+9. Click **Download** to save the full list, the simple list, the missing list or the ZIP counts as a spreadsheet.
 
 Decisions, notes, settings and the reminder text are saved in this browser on this computer, so staff can close the page and pick up where they left off.
 

@@ -117,6 +117,10 @@
     <div class="sub">Montgomery County Food Bank · Programs team</div>
   </div>
   <div class="spacer"></div>
+  <button id="btnPrint" class="small hidden" title="A one-page summary to print or save as PDF">🖨 Print summary</button>
+  <button id="btnSaveProgress" class="small hidden" title="Save your decisions to a file you can share or open later">💾 Save progress</button>
+  <button id="btnOpenProgress" class="small" title="Open a progress file saved earlier">📂 Open progress</button>
+  <input id="progressInput" type="file" accept=".json,application/json" class="hidden">
   <button id="btnSettings" class="small">⚙️ Settings</button>
   <button id="btnRestart" class="small hidden">↺ Load new files</button>
 </header>
@@ -153,6 +157,7 @@
       <button class="tab" data-tab="simple">📄 Simple list</button>
       <button class="tab" data-tab="missing">📋 Missing reports</button>
       <button class="tab" data-tab="zip">📍 People by ZIP</button>
+      <button class="tab" data-tab="totals">📊 Totals</button>
       <button class="tab" data-tab="clean">✅ Clean reports</button>
     </div>
 
@@ -204,6 +209,8 @@
     </div>
 
     <div id="tab-zip" class="hidden"><div id="zipView"></div></div>
+
+    <div id="tab-totals" class="hidden"><div id="totalsView"></div></div>
 
     <div id="tab-clean" class="hidden">
       <p class="muted">These reports passed every check. A quick look is still a good idea.</p>
@@ -401,7 +408,8 @@ function analyze(files, settingsIn) {
   if (!cols.has("reporting_month")) warnings.push("Reporting month not found. The month is unknown, so set the due date in Settings.");
   if (!files.zips) warnings.push("Reports-by-ZIP file not added, so the ZIP total and service-area checks were skipped.");
   if (!files.expected) warnings.push("'Who owes a report' file not added, so missing reports can't be found.");
-  if (!files.partners) warnings.push("Partner list not added, so the 'usual size' check was skipped.");
+  if (!files.partners) warnings.push("Partner list not added, so the 'usual size' and meal-site checks were skipped.");
+  if (!files.zipcodes) warnings.push("Service-area ZIP file not added, so the 'ZIP outside service area' check was skipped.");
 
   const month = reports.find(r => r.reporting_month)?.reporting_month || "";
   const due = S.due || defaultDue(month);
@@ -649,7 +657,11 @@ const savedMaps = () => load("rc_colmaps", {});
 
 async function readFiles(fileList) {
   const list = Array.from(fileList); // copy first: the picker's list is cleared once we reset it
+  $("#btnCheck").disabled = true;
+  $("#checkHint").textContent = `Reading ${list.length} file${list.length === 1 ? "" : "s"}…`;
+  let i = 0;
   for (const f of list) {
+    $("#checkHint").textContent = `Reading file ${++i} of ${list.length}: ${f.name}…`;
     let rows;
     try { rows = parseCSV(await f.text()); } catch { rows = []; }
     if (!rows.length) { unknown = unknown.filter(u => u.name !== f.name); unknown.push({ name: f.name, rows, empty: true }); continue; }
@@ -719,13 +731,15 @@ function run() {
   $("#loadView").classList.add("hidden");
   $("#resultsView").classList.remove("hidden");
   $("#btnRestart").classList.remove("hidden");
+  $("#btnPrint").classList.remove("hidden");
+  $("#btnSaveProgress").classList.remove("hidden");
   $("#reminderText").value = localStorage.getItem("rc_reminder") || DEFAULT_REMINDER;
   renderAll();
 }
 
 /* ---------- Results ---------- */
 const statusOf = x => review[x.report.report_id]?.status || "open";
-function renderAll() { renderWarnings(); renderTiles(); renderProblems(); renderSimple(); renderMissing(); renderZip(); renderClean(); }
+function renderAll() { renderWarnings(); renderTiles(); renderProblems(); renderSimple(); renderMissing(); renderZip(); renderTotals(); renderClean(); }
 function renderWarnings() {
   $("#warnings").innerHTML = result.warnings.length ? `<div class="warn">ℹ️ <b>Some checks didn't run:</b><ul>${result.warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
 }
@@ -831,7 +845,7 @@ function renderProblems() {
     review[id] = { status, note: box.querySelector(`[data-note="${CSS.escape(id)}"]`).value.trim(), at: new Date().toISOString() };
     save("rc_review_" + result.month, review);
     open.delete(id);
-    renderTiles(); renderProblems(); renderSimple(); toast(`Saved ${id}`);
+    renderTiles(); renderProblems(); renderSimple(); renderTotals(); toast(`Saved ${id}`);
   });
   $("#btnExpandAll").textContent = list.length && list.every(x => open.has(x.report.report_id)) ? "Collapse all" : "Expand all";
 }
@@ -942,7 +956,7 @@ function renderClean() {
 
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
-  ["problems", "simple", "missing", "zip", "clean"].forEach(n => $("#tab-" + n).classList.toggle("hidden", n !== t.dataset.tab));
+  ["problems", "simple", "missing", "zip", "totals", "clean"].forEach(n => $("#tab-" + n).classList.toggle("hidden", n !== t.dataset.tab));
 });
 
 /* ---------- All numbers for one report ---------- */
@@ -998,6 +1012,9 @@ $("#btnDownload").onclick = () => {
     x.report.report_id, x.report.partner_id, x.partner?.type || x.report.report_kind, LEVEL[f.level][1], f.issue, f.detail, f.reason,
     x.report.total_households, x.report.total_individuals, x.expectedPeople ?? "", x.expectedFamilies ?? "",
     x.report.submitted_on, DECISIONS[statusOf(x)][1], review[x.report.report_id]?.note || ""]);
+  for (const m of result.missing) rows.push(["", m.partner_id, m.partner?.type || m.report_kind, "Worth a check", "No report received",
+    `${m.owed} report${m.owed === 1 ? "" : "s"} expected, ${m.got} received.`, /^yes$/i.test(m.on_link2feed || "") ? "On Link2Feed: pull the numbers from Link2Feed." : "Send the partner a reminder.",
+    "", "", "", "", "", sent[m.partner_id] ? "Reminder sent" : "No reminder sent yet", ""]);
   download(`report-check-full-${result.month}.csv`, rows);
 };
 $("#btnDownloadSimple").onclick = () => download(`report-check-simple-${result.month}.csv`,
@@ -1042,6 +1059,103 @@ $("#btnCopySummary").onclick = async () => {
   const { subject, body } = buildSummary();
   try { await navigator.clipboard.writeText(`${subject}\n\n${body}`); toast("Summary copied. Paste it into an email or Teams."); }
   catch { prompt("Copy this summary:", body); }
+};
+
+/* ---------- Totals: as reported vs. after the suggested fixes ---------- */
+const TOTAL_ROWS = [["total_households", "Families"], ["total_individuals", "People"], ["age_0_17", "Ages 0–17"], ["age_18_64", "Ages 18–64"],
+  ["age_65_plus", "Ages 65+"], ["veterans", "Veterans"], ["eth_black", "Black"], ["eth_hispanic", "Hispanic"], ["eth_white", "White"], ["eth_asian", "Asian"], ["eth_other", "Other ethnicity"]];
+const isDuplicate = x => x.flags.some(f => f.issue === "Duplicate submission") && statusOf(x) !== "ok";
+function computeTotals() {
+  const rep = {}, fix = {}; TOTAL_ROWS.forEach(([k]) => { rep[k] = 0; fix[k] = 0; });
+  let used = 0, dropped = [];
+  for (const x of result.results) {
+    const r = x.report, useFix = statusOf(x) !== "ok"; // "Not a mistake" keeps the numbers as sent
+    for (const [k] of TOTAL_ROWS) rep[k] += num(r[k]) || 0;
+    if (isDuplicate(x)) { dropped.push(r.report_id); continue; }
+    used++;
+    for (const [k] of TOTAL_ROWS) {
+      let v = num(r[k]) || 0;
+      if (useFix && k === "total_individuals" && x.expectedPeople !== null) v = x.expectedPeople;
+      if (useFix && k === "total_households" && x.expectedFamilies !== null) v = x.expectedFamilies;
+      fix[k] += v;
+    }
+  }
+  const zips = {}, outside = new Set();
+  const serviceZips = files.zipcodes ? new Set(files.zipcodes.map(z => z.zip)) : null;
+  const keep = new Set(result.results.filter(x => !isDuplicate(x)).map(x => x.report.report_id));
+  for (const z of files.zips || []) if (keep.has(z.report_id)) {
+    zips[z.zip] = (zips[z.zip] || 0) + (num(z.people) || 0);
+    if (serviceZips && !serviceZips.has(z.zip)) outside.add(z.zip);
+  }
+  const zipList = Object.entries(zips).map(([zip, people]) => ({ zip, people, town: files.zipcodes?.find(z => z.zip === zip)?.town || "", outside: outside.has(zip) })).sort((a, b) => a.zip.localeCompare(b.zip));
+  return { rep, fix, used, dropped, zipList };
+}
+function renderTotals() {
+  const t = computeTotals(), box = $("#totalsView");
+  const diff = k => t.fix[k] - t.rep[k];
+  box.innerHTML = `
+    <div class="hint">📊 Totals for leadership (due the 8th) and Houston Food Bank (due the 10th). <b>"After suggested fixes"</b> drops duplicate reports and uses the likely-right number where the tool found one, unless you marked the report "Not a mistake". <b>Fix the numbers in Airtable before you send these.</b>${result.missing.length ? ` ${result.missing.length} partner${result.missing.length === 1 ? " hasn't" : "s haven't"} reported yet, so ${result.missing.length === 1 ? "it isn't" : "they aren't"} included.` : ""}</div>
+    <div class="grid2">
+      <div class="card" style="padding:6px 10px"><table>
+        <tr><th></th><th class="num">As reported (${result.results.length})</th><th class="num">After suggested fixes (${t.used})</th><th class="num">Change</th></tr>
+        ${TOTAL_ROWS.map(([k, l]) => `<tr class="${diff(k) ? "bad" : ""}"><td>${k === "total_individuals" || k === "total_households" ? `<b>${l}</b>` : l}</td><td class="num">${fmt(t.rep[k])}</td><td class="num"><b>${fmt(t.fix[k])}</b></td><td class="num">${diff(k) ? (diff(k) > 0 ? "+" : "") + fmt(diff(k)) : ""}</td></tr>`).join("")}
+      </table>
+      <div class="muted" style="font-size:12px;padding:8px">Left out as duplicates: ${t.dropped.length ? t.dropped.join(", ") : "none"}.</div>
+      <div class="row" style="padding:0 8px 10px"><button id="btnDlTotals" class="small">⬇ Download totals</button></div></div>
+      <div class="card" style="padding:6px 10px">
+        <div style="padding:6px 8px"><b>People by ZIP, from the form reports</b> <span class="muted" style="font-size:13px">(for Houston's ZIP file, due the 15th; duplicates left out)</span></div>
+        ${t.zipList.length ? `<table><tr><th>ZIP</th><th>Town</th><th class="num">People</th></tr>
+          ${t.zipList.map(z => `<tr class="${z.outside ? "bad" : ""}"><td>${esc(z.zip)}</td><td>${esc(z.town)}${z.outside ? " ⚠️ outside service area" : ""}</td><td class="num">${fmt(z.people)}</td></tr>`).join("")}
+          <tr class="total"><td>Total</td><td></td><td class="num">${fmt(sum(t.zipList.map(z => z.people)))}</td></tr></table>
+          <div class="row" style="padding:8px"><button id="btnDlZipTotals" class="small">⬇ Download ZIP file</button></div>` : `<div class="empty">Add the reports-by-ZIP file to see this.</div>`}
+      </div>
+    </div>`;
+  $("#btnDlTotals").onclick = () => download(`totals-${result.month}.csv`, [["measure", "as_reported", "after_suggested_fixes", "change"], ...TOTAL_ROWS.map(([k, l]) => [l, t.rep[k], t.fix[k], diff(k)])]);
+  const zb = $("#btnDlZipTotals"); if (zb) zb.onclick = () => download(`people-by-zip-from-reports-${result.month}.csv`, [["zip", "town", "people", "in_service_area"], ...t.zipList.map(z => [z.zip, z.town, z.people, z.outside ? "no" : "yes"])]);
+}
+
+/* ---------- Print summary (or save as PDF) ---------- */
+$("#btnPrint").onclick = () => {
+  const t = computeTotals(), rows = simpleRows(), mon = monthName(result.month);
+  const R = result.results, red = R.filter(x => x.level === 3).length, amber = R.filter(x => x.level === 2).length;
+  const w = window.open("", "_blank");
+  if (!w) { toast("Allow pop-ups for this page to print."); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Report check: ${esc(mon)}</title><style>
+    body{font:13px/1.4 system-ui,"Segoe UI",sans-serif;color:#1f2933;margin:28px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 6px}
+    table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;vertical-align:top}th{color:#616e7c;font-size:12px}
+    .num{text-align:right}.k{display:inline-block;margin-right:22px}.k b{font-size:18px}.muted{color:#616e7c}@page{margin:14mm}</style></head><body>
+    <h1>Monthly partner report check: ${esc(mon)}</h1><div class="muted">Montgomery County Food Bank · Programs team · printed ${new Date().toLocaleString("en-US")}</div>
+    <p><span class="k"><b>${R.length}</b> reports</span><span class="k"><b>${red}</b> likely mistakes</span><span class="k"><b>${amber}</b> worth a check</span><span class="k"><b>${result.missing.length}</b> missing</span><span class="k"><b>${R.filter(x => x.level >= 2 && statusOf(x) !== "open").length}/${red + amber}</b> reviewed</span></p>
+    <h2>Problems and missing reports</h2><table><tr><th>Report</th><th>Partner</th><th>Issue</th><th>Detail</th><th>Status</th></tr>
+    ${rows.map(r => `<tr><td>${esc(r.report_id) || "—"}</td><td>${esc(r.partner_id)}</td><td><b>${esc(r.issue)}</b></td><td>${esc(r.detail)}${r.note ? `<br><i>Note: ${esc(r.note)}</i>` : ""}</td><td>${esc(r.decision)}</td></tr>`).join("")}</table>
+    <h2>Totals</h2><table><tr><th></th><th class="num">As reported</th><th class="num">After suggested fixes</th></tr>
+    ${TOTAL_ROWS.map(([k, l]) => `<tr><td>${l}</td><td class="num">${fmt(t.rep[k])}</td><td class="num">${fmt(t.fix[k])}</td></tr>`).join("")}</table>
+    <p class="muted">"After suggested fixes" leaves out duplicates (${t.dropped.join(", ") || "none"}) and uses the likely-right number where one was found. Numbers must still be corrected in Airtable by staff.</p>
+    <script>window.onload=()=>window.print()<\/script><\/body><\/html>`);
+  w.document.close();
+};
+
+/* ---------- Save / open progress (share decisions between staff or computers) ---------- */
+$("#btnSaveProgress").onclick = () => {
+  const data = { app: "mcfb-report-checker", version: 1, month: result.month, savedAt: new Date().toISOString(), review, sent, settings, reminder: $("#reminderText").value };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = `report-check-progress-${result.month}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast("Progress saved. Share the file, or open it later with 📂 Open progress.");
+};
+$("#btnOpenProgress").onclick = () => $("#progressInput").click();
+$("#progressInput").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== "mcfb-report-checker") throw new Error("not a progress file");
+    if (d.month) { save("rc_review_" + d.month, d.review || {}); save("rc_sent_" + d.month, d.sent || {}); }
+    if (d.settings) { settings = { ...DEFAULT_SETTINGS, ...d.settings }; save("rc_settings", settings); }
+    if (d.reminder) localStorage.setItem("rc_reminder", d.reminder);
+    if (result && result.month === d.month) { review = d.review || {}; sent = d.sent || {}; $("#reminderText").value = d.reminder || $("#reminderText").value; renderAll(); }
+    toast(`Progress for ${monthName(d.month)} opened (${Object.keys(d.review || {}).length} decisions).${result && result.month !== d.month ? " Load that month's files to see it." : ""}`);
+  } catch { toast("That file isn't a Report Checker progress file."); }
 };
 
 /* ---------- Settings ---------- */

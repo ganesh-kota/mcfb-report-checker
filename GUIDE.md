@@ -108,6 +108,20 @@ What it does **not** do:
 | Link2Feed visits (no names) | One row per visit, with a random code per person | Optional (People by ZIP tab) |
 | Partner emails | `partner_id, email`, kept on your computer | Optional (fills in To: on email drafts) |
 
+**Which file does each check need?** Only the monthly reports file is required. Each other file switches on more checks. If one is missing, the results page lists which checks were skipped.
+
+| File | Checks and features it switches on |
+|---|---|
+| Monthly reports | Extra zeros, families/people swapped, ages and ethnicity add up, blanks, veterans, duplicates, market dates, late reports, totals |
+| Reports by ZIP | ZIP total matches people, "no ZIP breakdown", the Houston ZIP file on the Totals tab |
+| Service-area ZIPs | "ZIP outside service area", town names |
+| Who owes a report | Missing reports and reminders, "not on the expected list", Link2Feed partner used the form |
+| Partner list | "Much bigger or smaller than usual", meal-site checks, partner type and town on each card |
+| Link2Feed visits | People by ZIP tab (each person counted once) |
+| Partner emails | Fills in the To: line on email drafts |
+
+The tool itself has **no software dependencies**: no install, no internet, no libraries, no API key. It needs a modern browser (Chrome or Edge), and the email buttons use the computer's default email app.
+
 **Different column names?** The tool matches names loosely, so "Total Individuals", "total_individuals" and "TotalIndividuals" are all the same. If it still doesn't recognise a file, a yellow box asks *"What is this file?"* and *"Which column is total people?"* using drop-downs. Your answer is remembered for files with the same columns. If an optional column is missing, the results page says which check was skipped.
 
 ### Step 2: Open the tool
@@ -171,6 +185,17 @@ If you added the Link2Feed visits file, the **📍 People by ZIP** tab shows, fo
 - ZIPs outside the service area, and visits with no ZIP
 
 Each person is a **random code**. No names are used. **⬇ Download ZIP counts** saves it for Houston's ZIP file.
+
+### Step 7c: Totals for leadership and Houston
+
+The **📊 Totals** tab shows every total (families, people, ages, veterans, ethnicity) **as reported** next to **after suggested fixes**. The second column leaves out duplicate reports and uses the likely-right number where the tool found one, unless you marked the report "Not a mistake". It updates as you make decisions. It also shows **people by ZIP from the form reports** for Houston's ZIP file. Both download as CSV.
+
+> Fix the numbers in Airtable first. The Totals tab is there to check the effect and to plan, not to replace Airtable.
+
+### Step 7d: Print, and share progress
+
+- **🖨 Print summary** opens a one-page summary (counts, every problem and missing report with its status, and totals) to print or **save as PDF** for leadership.
+- **💾 Save progress** saves your decisions, notes, "Sent" ticks and settings to a small file. A colleague (or you on another computer) opens it with **📂 Open progress**, then loads the same month's files and carries on.
 
 ### Step 8: Come back later
 
